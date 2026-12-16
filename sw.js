@@ -1,0 +1,139 @@
+/* Segundo Cérebro — service worker
+   - Offline: guarda os arquivos do app em cache.
+   - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
+const CACHE = 'sc-v2';
+const ASSETS = [
+  './', './index.html', './manifest.webmanifest', './config.js', './supabase.js',
+  './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// Cache primeiro, atualiza em segundo plano (stale-while-revalidate)
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+    const network = fetch(req).then((res) => {
+      if (res && res.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, res.clone());
+      return res;
+    }).catch(() => null);
+    if (cached) { e.waitUntil(network); return cached; }
+    const res = await network;
+    if (res) return res;
+    if (req.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
+    return Response.error();
+  })());
+});
+
+/* ---------- banco (mesmo esquema do app) ---------- */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('segundo-cerebro', 2);
+    r.onupgradeneeded = (e) => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (e.oldVersion === 1) {
+        r.transaction.objectStore('items').openCursor().onsuccess = (ev) => { const c = ev.target.result; if (c) { c.update({ ...c.value, _dirty: 1 }); c.continue(); } };
+      }
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function updateItem(id, fn) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction('items', 'readwrite');
+    const s = t.objectStore('items');
+    const g = s.get(id);
+    g.onsuccess = () => { const it = g.result; if (it) { fn(it); it.updatedAt = Date.now(); it._dirty = 1; s.put(it); } };
+    t.oncomplete = () => res(g.result);
+    t.onerror = () => rej(t.error);
+  });
+}
+
+async function getSession() {
+  const db = await openDB();
+  return new Promise((res) => {
+    const g = db.transaction('meta', 'readonly').objectStore('meta').get('session');
+    g.onsuccess = () => res(g.result); g.onerror = () => res(null);
+  });
+}
+// Tenta salvar direto na nuvem (vale enquanto o login do app estiver válido); senão o app sobe depois.
+async function pushToServer(it) {
+  try {
+    const s = await getSession();
+    if (!s || !s.token || s.exp < Date.now() + 30000 || !it) return;
+    const iso = (t) => (t ? new Date(t).toISOString() : null);
+    await fetch(`${s.url}/rest/v1/items?id=eq.${encodeURIComponent(it.id)}`, {
+      method: 'PATCH',
+      headers: { apikey: s.key, Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: it.status, due: iso(it.due), done_at: iso(it.doneAt), notified: !!it.notified, snoozes: it.snoozes || 0, updated_at: iso(it.updatedAt) }),
+    });
+  } catch (e) { /* sem rede: o app sincroniza ao abrir */ }
+}
+
+// Push vindo do servidor (lembrete vencido)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data && e.data.text() }; }
+  const opts = {
+    body: 'Você fez? Toque para responder', tag: d.id || 'lembrete', data: { id: d.id }, requireInteraction: true, renotify: true,
+    icon: 'icon-192.png', badge: 'icon-192.png',
+    actions: [{ action: 'done', title: '✅ Feito' }, { action: 'snooze', title: '⏳ +1h' }],
+  };
+  e.waitUntil((async () => {
+    try { await self.registration.showNotification('⏰ ' + (d.title || 'Lembrete'), opts); }
+    catch (err) { delete opts.actions; await self.registration.showNotification('⏰ ' + (d.title || 'Lembrete'), opts); }
+    if (self.navigator.setAppBadge) { try { await self.navigator.setAppBadge(); } catch (err) {} }
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  const id = e.notification.data && e.notification.data.id;
+  e.notification.close();
+  e.waitUntil((async () => {
+    let it = null;
+    if (id && e.action === 'done') {
+      it = await updateItem(id, (x) => { x.status = 'feito'; x.doneAt = Date.now(); });
+      await pushToServer(it);
+    } else if (id && e.action === 'snooze') {
+      it = await updateItem(id, (x) => { x.due = Date.now() + 3600e3; x.notified = false; x.snoozes = (x.snoozes || 0) + 1; });
+      await pushToServer(it);
+      // Se o navegador agenda notificações (Notification Triggers), reagenda já.
+      if (it && 'showTrigger' in Notification.prototype) {
+        try {
+          await self.registration.showNotification('⏰ ' + (it.text || '').split('\n')[0].slice(0, 80), {
+            body: 'Você fez? Toque para responder', tag: it.id, data: { id: it.id }, requireInteraction: true,
+            icon: 'icon-192.png', actions: [{ action: 'done', title: '✅ Feito' }, { action: 'snooze', title: '⏳ +1h' }],
+            showTrigger: new TimestampTrigger(it.due)
+          });
+        } catch (err) { /* ignora */ }
+      }
+    }
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    list.forEach((c) => c.postMessage({ type: 'refresh' }));
+    if (!e.action) {
+      if (list.length) {
+        await list[0].focus();
+        list[0].postMessage({ type: 'checkin', id });
+      } else {
+        await self.clients.openWindow('./?checkin=' + encodeURIComponent(id || ''));
+      }
+    }
+  })());
+});
