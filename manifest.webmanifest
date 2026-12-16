@@ -15,6 +15,7 @@
     { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Nova reunião", "short_name": "Reunião", "url": "./?meeting=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Capturar", "short_name": "Capturar", "url": "./?capture=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Nova tarefa", "short_name": "Tarefa", "url": "./?capture=tarefa", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
