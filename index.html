@@ -79,7 +79,10 @@ nav.bottom button.on{color:var(--brand)}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:640px;margin:0 auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 16px calc(18px + var(--safe-b));
   transform:translateY(105%);transition:transform .22s ease;max-height:92vh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
 .sheet.show{transform:none}
-.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto}
+.sheetbar{position:sticky;top:-10px;z-index:5;display:flex;align-items:center;justify-content:space-between;margin:-10px -16px 6px;padding:10px 12px 8px 16px;background:var(--card);border-radius:26px 26px 0 0}
+.sheetbar .grab{position:absolute;left:50%;top:8px;transform:translateX(-50%)}
+.closebtn{margin-left:auto;display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:14px;background:var(--bg);font-weight:700;font-size:15px;min-height:44px}
 .sheet h3{margin:4px 0 12px;font-size:20px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .chip{flex:none;padding:10px 14px;border-radius:999px;background:var(--bg);font-weight:600;font-size:15px;border:2px solid transparent;white-space:nowrap}
@@ -534,16 +537,21 @@ function render() {
 
 /* ---------- folhas ---------- */
 function openSheet(html, onMount) {
-  $('#sheet').innerHTML = '<div class="grab"></div>' + html;
+  $('#sheet').innerHTML = '<div class="sheetbar"><div class="grab"></div><button class="closebtn" id="sheetClose" aria-label="Fechar">✕ Fechar</button></div>' + html;
+  $('#sheetClose').onclick = closeSheet;
+  // o gesto/botão "voltar" do celular fecha a tela em vez de sair do app
+  if (!history.state || !history.state.sheet) history.pushState({ sheet: 1 }, '');
   $('#scrim').classList.add('show');
   requestAnimationFrame(() => $('#sheet').classList.add('show'));
   onMount && onMount($('#sheet'));
 }
-function closeSheet() {
+function closeSheet(fromPop) {
+  if (fromPop !== true && history.state && history.state.sheet) { history.back(); return; }
   $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show');
   if (checkinOpen) { dismissed.add(checkinOpen); checkinOpen = null; setTimeout(nextCheckin, 400); }
 }
 $('#scrim').onclick = closeSheet;
+addEventListener('popstate', () => { if ($('#sheet').classList.contains('show')) closeSheet(true); });
 
 const quickTimes = () => [
   ['Em 1h', Date.now() + 3600e3],
@@ -1403,12 +1411,12 @@ async function startApp() {
   $('nav.bottom').classList.remove('hidden'); $('#fab').classList.remove('hidden');
   await refresh();
   const p = new URLSearchParams(location.search);
+  if (p.toString()) history.replaceState(null, '', location.pathname);
   if (p.get('mover')) await moveToTomorrow(p.get('mover').split(',').filter(Boolean));
   if (p.get('revisao')) openReview();
   else if (p.get('meeting')) openMeeting();
   else if (p.get('capture')) openCapture(p.get('capture') === '1' ? 'nota' : p.get('capture'));
   else if (p.get('checkin')) { const it = items.find((i) => i.id === p.get('checkin')); if (it && it.status === 'pendente') openCheckin(it); }
-  if (p.toString()) history.replaceState(null, '', location.pathname);
   checkDue();
   setInterval(() => { checkDue(); if (tab === 'hoje' && !$('#sheet').classList.contains('show')) render(); }, 30000);
   if (sb) {
