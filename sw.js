@@ -1,7 +1,7 @@
 /* Segundo Cérebro — service worker
    - Offline: guarda os arquivos do app em cache.
    - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
-const CACHE = 'sc-v4';
+const CACHE = 'sc-v5';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
@@ -91,6 +91,10 @@ async function pushToServer(it) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data && e.data.text() }; }
+  if (d.kind === 'evento') {
+    e.waitUntil(self.registration.showNotification('📅 ' + (d.title || 'Compromisso'), { body: d.body || '', tag: d.id || 'evento', data: { id: d.id, kind: 'evento' }, icon: 'icon-192.png', badge: 'icon-192.png' }));
+    return;
+  }
   if (d.kind === 'digest') {
     const o = { body: d.body, tag: 'digest-' + d.modo, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
       data: { kind: 'digest', modo: d.modo, url: d.url || './', ids: d.ids || [] }, actions: d.actions || [] };
@@ -125,6 +129,7 @@ self.addEventListener('notificationclick', (e) => {
     } else e.waitUntil(openApp(nd.url || './', null));
     return;
   }
+  if (nd.kind === 'evento') { e.notification.close(); e.waitUntil(openApp('./', null)); return; }
   const id = nd.id;
   e.notification.close();
   e.waitUntil((async () => {

@@ -131,6 +131,24 @@ mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;bo
 .status.ok{color:#15803d;background:color-mix(in srgb,var(--green) 16%,transparent)}
 .status.warn{color:#b45309;background:color-mix(in srgb,var(--amber) 18%,transparent)}
 .hidden{display:none!important}
+.ev{display:flex;gap:12px;align-items:stretch;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow);border-left:6px solid var(--c);cursor:pointer;width:100%;text-align:left}
+.ev .hr{min-width:64px;font-weight:800;font-size:14px;line-height:1.25}
+.ev .hr small{display:block;font-weight:600;color:var(--muted)}
+.ev .tt{flex:1;min-width:0}.ev .tt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .tt span{font-size:13px;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .agora{display:inline-block}
+.ev.past{opacity:.5}
+.ev.now{outline:3px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.ev .agora{font-size:11px;font-weight:800;color:#fff;background:var(--red);padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:middle}
+.calrow{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-radius:12px;margin-bottom:6px}
+.calrow .dot{width:14px;height:14px;border-radius:50%}
+.calrow b{flex:1}
+.colors{display:flex;gap:8px;margin:8px 0}
+.colors button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.colors button.on{border-color:var(--ink)}
+details.help{background:var(--bg);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
+details.help summary{font-weight:700;cursor:pointer}
+details.help ol{padding-left:18px;margin:8px 0}
 .whenhint{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--amber) 18%,var(--card));border:2px solid color-mix(in srgb,var(--amber) 50%,transparent);margin:0 0 8px}
 .whenhint.on{background:color-mix(in srgb,var(--green) 16%,var(--card));border-color:color-mix(in srgb,var(--green) 50%,transparent)}
 .micbtn{float:right;margin-top:-4px;padding:8px 12px;border-radius:12px;background:var(--bg);font-weight:700;font-size:14px}
@@ -198,6 +216,7 @@ const TYPES = {
   ideia:   { label: 'Ideia',   icon: '💡', color: '#eab308' },
   nota:    { label: 'Nota',    icon: '📝', color: '#64748b' },
   tarefa:  { label: 'Tarefa',  icon: '✅', color: '#22c55e' },
+  compromisso: { label: 'Compromisso', icon: '📅', color: '#0ea5e9' },
 };
 const DAY = 86400000;
 
@@ -316,13 +335,14 @@ function toast(msg, btnLabel, onBtn) {
 /* ---------- partes de UI ---------- */
 function rowHTML(it, opts = {}) {
   const T = TYPES[it.type] || TYPES.nota;
-  const late = it.due && it.status === 'pendente' && it.due < Date.now();
+  const isEv = it.type === 'compromisso';
+  const late = !isEv && it.due && it.status === 'pendente' && it.due < Date.now();
   const tags = (it.tags || []).slice(0, 3).map((t) => `<span class="tag">#${esc(t)}</span>`).join('');
-  const isTask = !!it.due;
+  const isTask = !!it.due && !isEv;
   const left = isTask
     ? `<button class="check ${it.status === 'feito' ? 'done' : ''}" data-act="toggle" data-id="${it.id}" aria-label="Marcar como feito">${it.status === 'feito' ? '✓' : ''}</button>`
     : `<span class="ico">${T.icon}</span>`;
-  const time = it.due ? `<span class="time ${late ? 'late' : ''}">${opts.timeOnly ? hhmm(it.due) : whenLabel(it.due)}</span>` : `<span>${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</span>`;
+  const time = it.due ? `<span class="time ${late ? 'late' : ''}">${opts.timeOnly ? hhmm(it.due) : whenLabel(it.due)}${isEv && it.fim ? '–' + hhmm(it.fim) : ''}</span>` : `<span>${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</span>`;
   const status = it.status === 'naofiz' ? '<span>✖ não fiz</span>' : '';
   return `<div class="row ${late ? 'late' : ''}" style="--c:${T.color}">
     ${left}
@@ -338,13 +358,15 @@ const listHTML = (arr, opts) => arr.length ? `<div class="list">${arr.map((i) =>
 /* ---------- telas ---------- */
 function renderHoje() {
   const now = Date.now(), t0 = sod(), t1 = t0 + DAY;
-  const pend = vis().filter((i) => i.due && i.status === 'pendente').sort((a, b) => a.due - b.due);
+  const pend = vis().filter((i) => i.due && i.status === 'pendente' && i.type !== 'compromisso').sort((a, b) => a.due - b.due);
   const late = pend.filter((i) => i.due < now);
   const today = pend.filter((i) => i.due >= now && i.due < t1);
   const soon = pend.filter((i) => i.due >= t1 && i.due < t1 + 6 * DAY);
   const missed = vis().filter((i) => i.status === 'naofiz').sort((a, b) => b.due - a.due);
   const doneToday = vis().filter((i) => i.status === 'feito' && i.doneAt >= t0);
   const captured = vis().filter((i) => !i.due && i.createdAt >= t0).sort((a, b) => b.createdAt - a.createdAt);
+  const ag = agendaDia(t0);
+  const nextEv = ag.find((e) => !e.diaTodo && e.fim > now);
   const next = today[0];
 
   const d = new Date();
@@ -354,6 +376,7 @@ function renderHoje() {
 
   let hero;
   if (late.length) hero = `<div class="hero" style="background:linear-gradient(135deg,#ef4444,#f97316)"><div class="lbl">Ficou pra trás</div><div class="t">${esc(titleOf(late[0]))}</div><div class="when">era ${whenLabel(late[0].due)} · toque no item para responder</div></div>`;
+  else if (nextEv && (!next || nextEv.inicio <= next.due)) hero = `<div class="hero" style="background:linear-gradient(135deg,${nextEv.cor},#4f46e5)"><div class="lbl">${nextEv.inicio <= now ? 'Agora' : 'Próximo'} · 📅 ${esc(nextEv.calNome || 'Agenda')}</div><div class="t">${esc(nextEv.titulo)}</div><div class="when">${hhmm(nextEv.inicio)}–${hhmm(nextEv.fim)} · ${nextEv.inicio <= now ? 'acontecendo agora' : relIn(nextEv.inicio)}</div></div>`;
   else if (next) hero = `<div class="hero"><div class="lbl">Próximo</div><div class="t">${esc(titleOf(next))}</div><div class="when">${hhmm(next.due)} · ${relIn(next.due)}</div></div>`;
   else hero = `<div class="hero calm"><div class="lbl">Tudo em dia</div><div class="t">Nada pendente pra hoje 🎉</div><div class="when">Teve uma ideia? Toque no + e anote.</div></div>`;
 
@@ -366,7 +389,8 @@ function renderHoje() {
   ${meetingCard()}
   ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
-  <section><h2><span class="dot" style="background:var(--amber)"></span>Hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
+  ${agendaSection(ag, t0)}
+  <section><h2><span class="dot" style="background:var(--amber)"></span>Tarefas de hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
   ${missed.length ? `<section><h2><span class="dot" style="background:#94a3b8"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
   ${soon.length ? `<section><h2><span class="dot" style="background:var(--brand2)"></span>Próximos dias</h2>${listHTML(soon)}</section>` : ''}
   <section><h2><span class="dot" style="background:var(--brand)"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section>`;
@@ -549,33 +573,52 @@ function openCapture(type = 'nota') {
       <div id="remBox" class="hidden">
         <div class="chips">${qt.map(([l, t]) => `<button class="chip" data-t="${t}">${l}</button>`).join('')}</div>
         <input type="datetime-local" id="dt">
+        <div id="evBox" class="hidden" style="margin-top:8px">
+          <div class="chips" id="durs">${[[30, '30 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']].map(([m, l]) => `<button class="chip ${m === 60 ? 'on' : ''}" data-m="${m}">⏱ ${l}</button>`).join('')}</div>
+          <input type="text" id="local" placeholder="📍 Local ou link (opcional)" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:8px">
+        </div>
       </div>
     </div>
     <button class="big" id="save">Salvar</button>
     <p class="hint" style="text-align:center;margin-top:8px">Ctrl/⌘ + Enter também salva</p>`, (s) => {
     const txt = $('#txt', s), rem = $('#rem', s), box = $('#remBox', s), dt = $('#dt', s);
     const setRem = (on) => { rem.checked = on; box.classList.toggle('hidden', !on); };
-    const setDue = (t) => { due = t; dt.value = toLocalInput(t); s.querySelectorAll('#remBox .chip').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); };
-    if (sel === 'tarefa') { setRem(true); setDue(qt[0][1]); }
+    const setDue = (t) => { due = t; dt.value = toLocalInput(t); s.querySelectorAll('#remBox .chip[data-t]').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); };
+    let dur = 60;
+    const remLbl = rem.parentElement;
+    const setKind = () => {
+      const ev = sel === 'compromisso';
+      $('#evBox', s).classList.toggle('hidden', !ev);
+      remLbl.lastChild.textContent = ev ? ' 📅 Quando?' : ' ⏰ Lembrar em…';
+    };
+    $('#durs', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; dur = +b.dataset.m; s.querySelectorAll('#durs .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+    if (sel === 'tarefa' || sel === 'compromisso') { setRem(true); setDue(qt[0][1]); }
+    setKind();
     $('#types', s).onclick = (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
       if (b.dataset.k === 'reuniao') { const t = txt.value.trim(); closeSheet(); setTimeout(() => openMeeting(t ? { titulo: t.split('\n')[0], area } : null), 250); return; }
       sel = b.dataset.k; s.querySelectorAll('#types .chip').forEach((c) => c.classList.toggle('on', c === b));
-      if (sel === 'tarefa' && !rem.checked) { if (window.parseWhen && window.parseWhen(txt.value)) { txt.dispatchEvent(new Event('input')); } else { setRem(true); setDue(qt[0][1]); } }
+      if ((sel === 'tarefa' || sel === 'compromisso') && !rem.checked) { if (window.parseWhen && window.parseWhen(txt.value)) { txt.dispatchEvent(new Event('input')); } else { setRem(true); setDue(qt[0][1]); } }
+      setKind();
       txt.focus();
     };
     $('#areas', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#areas .chip').forEach((c) => c.classList.toggle('on', c === b)); };
     const rt = $('#rtags', s); if (rt) rt.onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const tag = '#' + b.dataset.t; if (!txt.value.includes(tag)) txt.value = (txt.value.trimEnd() + ' ' + tag).trimStart(); b.classList.add('on'); txt.focus(); };
     rem.onchange = () => { setRem(rem.checked); if (rem.checked && !due) setDue(qt[0][1]); if (!rem.checked) due = null; };
-    box.onclick = (e) => { const b = e.target.closest('.chip'); if (b) setDue(+b.dataset.t); };
-    dt.onchange = () => { due = dt.value ? new Date(dt.value).getTime() : null; s.querySelectorAll('#remBox .chip').forEach((c) => c.classList.remove('on')); };
+    box.onclick = (e) => { const b = e.target.closest('.chip[data-t]'); if (b) setDue(+b.dataset.t); };
+    dt.onchange = () => { due = dt.value ? new Date(dt.value).getTime() : null; s.querySelectorAll('#remBox .chip[data-t]').forEach((c) => c.classList.remove('on')); };
     const save = async () => {
       let text = txt.value.trim();
       if (!text) { txt.focus(); return; }
       text = withArea(text, area); localStorage.setItem('sc-last-area', area);
+      if (sel === 'compromisso') {
+        if (!rem.checked || !due) { toast('Escolha quando é o compromisso'); setRem(true); return; }
+        const loc = $('#local', s).value.trim(); if (loc) text += '\n📍 ' + loc;
+      }
       const now = Date.now();
       const it = { id: uid(), type: sel, text, tags: tagsOf(text), createdAt: now, updatedAt: now,
         due: rem.checked && due ? due : null, status: rem.checked && due ? 'pendente' : null, notified: false, snoozes: 0 };
+      if (sel === 'compromisso') it.fim = it.due + dur * 60e3;
       await dbPut(it); askPersist();
       if (it.due) scheduleTrigger(it);
       closeSheet(); await refresh();
@@ -592,12 +635,12 @@ function openCapture(type = 'nota') {
       if (!found) { hint.classList.add('hidden'); if (applied && !manual) { setRem(false); due = null; } applied = false; return; }
       hint.classList.remove('hidden');
       if (manual) { hint.classList.remove('on'); hint.textContent = `⏰ Entendi “${found.label}” — usar?`; return; }
-      if (sel === 'tarefa' || applied) applyFound();
+      if (sel === 'tarefa' || sel === 'compromisso' || applied) applyFound();
       else { hint.classList.remove('on'); hint.textContent = `⏰ Lembrar ${found.label}?`; }
     };
     hint.onclick = () => { manual = false; applyFound(); };
     txt.addEventListener('input', () => { clearTimeout(detect.t); detect.t = setTimeout(detect, 300); });
-    box.addEventListener('click', (e) => { if (e.target.closest('.chip')) manual = true; });
+    box.addEventListener('click', (e) => { if (e.target.closest('.chip[data-t]')) manual = true; });
     dt.addEventListener('change', () => { manual = true; });
     // ditado por voz (quando o navegador permite; senão use o microfone do teclado)
     const mic = $('#mic', s);
@@ -614,6 +657,78 @@ function openCapture(type = 'nota') {
       };
     }
     setTimeout(() => txt.focus(), 250);
+  });
+}
+
+/* ---------- agenda: compromissos do app + agendas conectadas (Google, Outlook/Teams) ---------- */
+let agenda = { events: [], erros: [], fetchedAt: 0 };
+let agendaShown = [];
+const locOf = (it) => ((bodyOf(it).match(/📍\s*(.+)/) || [])[1] || '').trim();
+function agendaDia(t0) {
+  const t1 = t0 + DAY;
+  const ext = (agenda.events || []).filter((e) => e.inicio < t1 && e.fim > t0 && (areaFilter === 'todas' || e.area === areaFilter));
+  const own = vis().filter((i) => i.type === 'compromisso' && i.due && i.due < t1 && (i.fim || i.due + 3600e3) > t0)
+    .map((i) => ({ own: i.id, titulo: titleOf(i), inicio: i.due, fim: i.fim || i.due + 3600e3, local: locOf(i), cor: TYPES.compromisso.color, area: areaOf(i), calNome: 'Segundo Cérebro' }));
+  return [...ext, ...own].sort((a, b) => (b.diaTodo ? 1 : 0) - (a.diaTodo ? 1 : 0) || a.inicio - b.inicio);
+}
+function agendaSection(ag, t0) {
+  agendaShown = ag;
+  const now = Date.now();
+  const amanha = agendaDia(t0 + DAY).length;
+  const icon = (a) => (AREAS[a] || {}).icon || '';
+  const rows = ag.map((e, k) => {
+    const past = e.fim <= now, cur = !e.diaTodo && e.inicio <= now && e.fim > now;
+    const hr = e.diaTodo ? 'Dia todo' : `${hhmm(e.inicio)}<small>${hhmm(e.fim)}</small>${cur ? '<span class="agora" style="margin:4px 0 0">AGORA</span>' : ''}`;
+    return `<button class="ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" style="--c:${esc(e.cor || '#0ea5e9')}" data-act="ev" data-k="${k}">
+      <div class="hr">${hr}</div>
+      <div class="tt"><b>${esc(e.titulo)}</b><span>${icon(e.area)} ${esc(e.calNome || '')}${e.local ? ' · 📍 ' + esc(e.local) : ''}</span></div></button>`;
+  }).join('');
+  const hasCals = (agenda.events || []).length || agenda.fetchedAt;
+  const empty = hasCals || ag.length ? '<div class="empty">Nada na agenda hoje.</div>'
+    : '<div class="empty">Conecte suas agendas (Google, Teams) em <b>Ajustes</b> — ou crie um 📅 Compromisso no +.</div>';
+  return `<section><h2><span class="dot" style="background:#0ea5e9"></span>Agenda de hoje${amanha ? `<span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0">amanhã: ${amanha}</span>` : ''}</h2>
+    ${ag.length ? `<div class="list">${rows}</div>` : empty}
+    ${agenda.erros && agenda.erros.length ? `<p class="hint">⚠️ Não consegui ler: ${agenda.erros.map((x) => esc(x.cal)).join(', ')}</p>` : ''}</section>`;
+}
+async function loadAgenda(force) {
+  if (!sb || !session || !navigator.onLine) return;
+  if (!force && Date.now() - (agenda.fetchedAt || 0) < 10 * 60e3) return;
+  try {
+    const { data } = await sb.auth.getSession(); const tok = data.session && data.session.access_token; if (!tok) return;
+    const r = await fetch(CFG.supabaseUrl + '/functions/v1/lembretes', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + tok },
+      body: JSON.stringify({ acao: 'agenda', de: sod() - DAY, ate: sod() + 15 * DAY }) });
+    const j = await r.json();
+    if (!j.events) return;
+    agenda = { events: j.events, erros: j.erros || [], fetchedAt: Date.now() };
+    await metaSet('agenda', agenda);
+    if (tab === 'hoje' && !$('#sheet').classList.contains('show')) render();
+    return agenda;
+  } catch (e) { /* offline: fica a última cópia */ }
+}
+function calLink(kind, it) {
+  const title = titleOf(it), start = it.due, end = it.fim || it.due + (it.type === 'compromisso' ? 3600e3 : 15 * 60e3);
+  const details = bodyOf(it).replace(/📍.*$/m, '').trim(), loc = locOf(it);
+  const enc = encodeURIComponent, f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  if (kind === 'google') return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&dates=${f(start)}/${f(end)}&details=${enc(details)}&location=${enc(loc)}`;
+  return `https://outlook.office.com/calendar/deeplink/compose?subject=${enc(title)}&startdt=${enc(new Date(start).toISOString())}&enddt=${enc(new Date(end).toISOString())}&body=${enc(details)}&location=${enc(loc)}`;
+}
+function openEvent(e) {
+  if (e.own) return openItem(e.own);
+  const quando = e.diaTodo ? `${dayLabel(e.inicio)} · dia todo` : `${dayLabel(e.inicio)} · ${hhmm(e.inicio)}–${hhmm(e.fim)}`;
+  openSheet(`<h3>📅 ${esc(e.titulo)}</h3>
+    <p style="font-size:17px;font-weight:700;margin:0 0 6px">${quando}</p>
+    ${e.local ? `<p class="hint" style="font-size:15px">📍 ${/^https?:/.test(e.local) ? `<a href="${esc(e.local)}" target="_blank" rel="noopener">${esc(e.local)}</a>` : esc(e.local)}</p>` : ''}
+    <p class="hint">${(AREAS[e.area] || {}).icon || ''} ${esc(e.calNome || '')} · vem da sua agenda (só leitura)</p>
+    <button class="big" id="evAta">📝 Fazer a ata desta reunião</button>
+    <button class="big ghost" id="evTask">✅ Criar tarefa ligada a isto</button>`, (s) => {
+    $('#evAta', s).onclick = () => {
+      closeSheet();
+      const d = loadDraft();
+      if (d && d.titulo && !d.titulo.startsWith(e.titulo)) { toast('Já há uma reunião em andamento — termine ou descarte antes'); setTimeout(() => openMeeting(), 300); return; }
+      setTimeout(() => openMeeting({ titulo: `${e.titulo} ${ddmm(e.inicio)}`, area: e.area || defaultArea(), inicio: Math.min(Date.now(), e.inicio) }), 300);
+    };
+    $('#evTask', s).onclick = () => { closeSheet(); setTimeout(() => { openCapture('tarefa'); const t = $('#txt'); if (t) { t.value = `${e.titulo}: `; t.focus(); } }, 300); };
   });
 }
 
@@ -634,7 +749,7 @@ async function moveToTomorrow(ids) {
 function openReview() {
   const now = Date.now(), t0 = sod();
   const v = vis();
-  const pend = v.filter((i) => i.due && i.status === 'pendente').sort((a, b) => a.due - b.due);
+  const pend = v.filter((i) => i.due && i.status === 'pendente' && i.type !== 'compromisso').sort((a, b) => a.due - b.due);
   const late = pend.filter((i) => i.due < now);
   const naofiz = v.filter((i) => i.status === 'naofiz').sort((a, b) => b.due - a.due);
   const cobrar = pend.filter((i) => /^cobrar\b/i.test(i.text));
@@ -778,21 +893,26 @@ function openItem(id) {
     <div class="chips" id="types">${Object.entries(TYPES).map(([k, T]) => `<button class="chip ${k === sel ? 'on' : ''}" style="--c:${T.color}" data-k="${k}">${T.icon} ${T.label}</button>`).join('')}</div>
     <textarea class="cap" id="txt">${esc(it.text)}</textarea>
     <p class="hint">Criado ${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}${it.status === 'feito' ? ' · ✅ feito' : it.status === 'naofiz' ? ' · ✖ não fiz' : ''}</p>
-    <div class="remind"><b>⏰ Lembrete</b><input type="datetime-local" id="dt" value="${it.due ? toLocalInput(it.due) : ''}"></div>
-    ${it.due ? `<div class="ans" style="margin:10px 0">
+    <div class="remind"><b>${it.type === 'compromisso' ? '📅 Quando' : '⏰ Lembrete'}</b><input type="datetime-local" id="dt" value="${it.due ? toLocalInput(it.due) : ''}"></div>
+    ${it.due && it.type !== 'compromisso' ? `<div class="ans" style="margin:10px 0">
       <button class="a-done" data-r="feito"><span class="e">✅</span>Feito</button>
       <button class="a-snz" data-r="adiar"><span class="e">⏳</span>Adiar</button>
       <button class="a-no" data-r="naofiz"><span class="e">✖</span>Não fiz</button></div>` : ''}
     <button class="big" id="save">Salvar</button>
-    <div class="row2">
-      ${it.due ? '<button class="big ghost" id="ics">📅 Pôr na agenda</button>' : ''}
-      <button class="big danger" id="del">Excluir</button>
-    </div>`, (s) => {
+    ${it.due ? `<p class="hint" style="margin:12px 2px 0">Mandar para a agenda:</p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+      <button class="big ghost" data-cal="google" style="font-size:14px;padding:12px 4px">Google</button>
+      <button class="big ghost" data-cal="outlook" style="font-size:14px;padding:12px 4px">Outlook/Teams</button>
+      <button class="big ghost" id="ics" style="font-size:14px;padding:12px 4px">Arquivo .ics</button></div>` : ''}
+    <button class="big danger" id="del">Excluir</button>`, (s) => {
+    s.querySelectorAll('[data-cal]').forEach((b) => (b.onclick = () => window.open(calLink(b.dataset.cal, it), '_blank')));
     $('#types', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; sel = b.dataset.k; s.querySelectorAll('#types .chip').forEach((c) => c.classList.toggle('on', c === b)); };
     $('#save', s).onclick = async () => {
       const text = $('#txt', s).value.trim(); if (!text) return;
       const v = $('#dt', s).value; const nd = v ? new Date(v).getTime() : null;
       const changedDue = nd !== it.due;
+      if (it.fim && it.due && nd) it.fim = nd + (it.fim - it.due);
+      if (sel === 'compromisso' && nd && !it.fim) it.fim = nd + 3600e3;
       Object.assign(it, { text, type: sel, tags: tagsOf(text), due: nd, updatedAt: Date.now() });
       if (!nd) it.status = null;
       else if (changedDue) { it.status = 'pendente'; it.notified = false; scheduleTrigger(it); }
@@ -892,7 +1012,14 @@ async function closeNotification(id) {
 
 async function checkDue() {
   const now = Date.now();
-  const due = items.filter((i) => i.due && i.status === 'pendente' && i.due <= now);
+  const due = items.filter((i) => i.due && i.status === 'pendente' && i.type !== 'compromisso' && i.due <= now);
+  // compromissos: aviso 15 min antes
+  for (const ev of items.filter((i) => i.type === 'compromisso' && i.status === 'pendente' && !i.notified && i.due - 15 * 60e3 <= now && i.due > now - 3600e3)) {
+    ev.notified = true; await dbPut(ev);
+    const quando = ev.due > now ? `em ${Math.max(1, Math.round((ev.due - now) / 60000))} min` : 'agora';
+    if (document.visibilityState !== 'visible' && !pushOn) await showNotif(ev, { body: `📅 ${quando} — às ${hhmm(ev.due)}`, actions: [] });
+    else toast(`📅 ${quando}: ${titleOf(ev)}`);
+  }
   for (const it of due) {
     if (!it.notified) {
       it.notified = true; await dbPut(it);
@@ -904,11 +1031,11 @@ async function checkDue() {
 }
 function nextCheckin() {
   if ($('#sheet').classList.contains('show') || document.visibilityState !== 'visible') return;
-  const it = items.filter((i) => i.due && i.status === 'pendente' && i.due <= Date.now() && !dismissed.has(i.id)).sort((a, b) => a.due - b.due)[0];
+  const it = items.filter((i) => i.due && i.status === 'pendente' && i.type !== 'compromisso' && i.due <= Date.now() && !dismissed.has(i.id)).sort((a, b) => a.due - b.due)[0];
   if (it) openCheckin(it);
 }
 function updateBadge() {
-  const n = items.filter((i) => i.due && i.status === 'pendente' && i.due <= Date.now()).length;
+  const n = items.filter((i) => i.due && i.status === 'pendente' && i.type !== 'compromisso' && i.due <= Date.now()).length;
   if ('setAppBadge' in navigator) { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); }
 }
 
@@ -928,7 +1055,7 @@ function downloadICS(it) {
   const f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const escI = (s) => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => '\\' + c);
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Segundo Cerebro//PT-BR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-    `UID:${it.id}@segundo-cerebro`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(it.due)}`, `DTEND:${f(it.due + 15 * 60e3)}`,
+    `UID:${it.id}@segundo-cerebro`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(it.due)}`, `DTEND:${f(it.fim || it.due + 15 * 60e3)}`,
     `SUMMARY:${escI(titleOf(it))}`, `DESCRIPTION:${escI(bodyOf(it))}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escI(titleOf(it))}`, 'TRIGGER:PT0M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -967,6 +1094,23 @@ async function openSettings() {
     <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo 21h30</small></span></label>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button class="big ghost" data-test="manha" style="font-size:14px;padding:12px 4px">Testar ☀️</button><button class="big ghost" data-test="noite" style="font-size:14px;padding:12px 4px">Testar 🌙</button><button class="big ghost" data-test="semana" style="font-size:14px;padding:12px 4px">Testar 📅</button></div>
     <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>` : ''}
+    ${session ? `<br><b>📅 Agendas conectadas</b>
+    <p>Seus compromissos do Google e do Teams/Outlook aparecem na tela Hoje (só leitura, atualiza sozinho).</p>
+    <div id="calList"><p class="hint">Carregando…</p></div>
+    <details class="help"><summary>Como pegar o link da agenda</summary>
+      <b>Google Agenda</b> (no computador):<ol><li>calendar.google.com → ⚙️ Configurações</li><li>À esquerda, clique na agenda (ex.: seu nome)</li><li>Em “Integrar agenda”, copie o <b>Endereço secreto no formato iCal</b></li></ol>
+      <b>Teams / Outlook do trabalho</b>:<ol><li>outlook.office.com → ⚙️ Configurações → Agenda → <b>Agendas compartilhadas</b></li><li>Em “Publicar uma agenda”: escolha a agenda e “Pode exibir todos os detalhes” → <b>Publicar</b></li><li>Copie o link <b>ICS</b></li></ol>
+      <p style="margin:4px 0">Se a opção de publicar não aparecer, a empresa bloqueou — encaminhe os convites para o Google.</p>
+      <p style="margin:4px 0">🔒 O link é secreto: quem tiver vê sua agenda. Ele fica só na sua conta.</p></details>
+    <div class="mt">
+      <input type="text" id="calNome" placeholder="Nome (ex.: Trabalho, Igreja, Pessoal)">
+      <input type="text" id="calUrl" placeholder="Cole o link iCal (.ics)" style="margin-top:8px" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="chips" id="calArea" style="margin-top:8px">${Object.entries(AREAS).map(([k, a], j) => `<button class="chip ${j === 0 ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+      <div class="colors" id="calCor">${['#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#64748b'].map((c, j) => `<button class="${j === 0 ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}</div>
+      <button class="big" id="calAdd">Conectar agenda</button></div>
+    <br><b>🔐 Entrar com Face ID</b>
+    <p>Crie uma chave de acesso neste aparelho. Na próxima vez, entre só com o rosto ou a digital — a senha continua valendo.</p>
+    <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '✅ Face ID ativo — criar de novo' : '🔐 Ativar Face ID neste aparelho'}</button>` : ''}
     ${isIOS() && !isStandalone() ? '<p>📱 No iPhone: toque em Compartilhar → <b>Adicionar à Tela de Início</b>. Avisos só funcionam no app instalado.</p>' : ''}
     ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst">📲 Instalar o app</button>' : ''}
     <br><b>Seus dados</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
@@ -995,6 +1139,45 @@ async function openSettings() {
         const j = await r.json(); toast(j.sent ? 'Enviado — confira a notificação' : 'Não chegou em nenhum aparelho');
       } catch (e) { toast('Sem conexão'); }
     }));
+    // agendas conectadas
+    const renderCals = async () => {
+      const box = $('#calList', s); if (!box) return;
+      const { data, error } = await sb.from('calendars').select('id,nome,cor,area').order('created_at');
+      if (error) { box.innerHTML = '<p class="hint">Sem conexão.</p>'; return; }
+      box.innerHTML = data.length ? data.map((c) => `<div class="calrow"><span class="dot" style="background:${esc(c.cor)}"></span><b>${esc(c.nome)}</b><span>${(AREAS[c.area] || {}).icon || ''}</span><button class="mini-btn" data-rm="${c.id}">Remover</button></div>`).join('')
+        : '<p class="hint">Nenhuma agenda conectada ainda.</p>';
+      box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => {
+        if (!confirm('Desconectar esta agenda? (nada é apagado no Google/Outlook)')) return;
+        await sb.from('calendars').delete().eq('id', b.dataset.rm); await renderCals(); await loadAgenda(true);
+      }));
+    };
+    if ($('#calList', s)) {
+      renderCals();
+      let calArea = Object.keys(AREAS)[0], calCor = '#0ea5e9';
+      $('#calArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; calArea = b.dataset.k; s.querySelectorAll('#calArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+      $('#calCor', s).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calCor = b.dataset.c; s.querySelectorAll('#calCor button').forEach((c) => c.classList.toggle('on', c === b)); };
+      $('#calAdd', s).onclick = async () => {
+        const nome = $('#calNome', s).value.trim() || AREAS[calArea].label, url = $('#calUrl', s).value.trim();
+        if (!/^(https?|webcal):\/\/\S+$/i.test(url)) { toast('Cole o link iCal (começa com https:// ou webcal://)'); return; }
+        const btn = $('#calAdd', s); btn.disabled = true; btn.textContent = 'Conectando…';
+        const { data: ins, error } = await sb.from('calendars').insert({ nome, url, cor: calCor, area: calArea, user_id: session.user.id }).select('id').single();
+        if (error) { btn.disabled = false; btn.textContent = 'Conectar agenda'; toast('Não consegui salvar'); return; }
+        const a = await loadAgenda(true);
+        const err = a && a.erros.find((x) => x.cal === nome);
+        btn.disabled = false; btn.textContent = 'Conectar agenda';
+        if (err) toast(`⚠️ Salvei, mas não consegui ler: ${err.erro}`);
+        else toast(`✅ ${nome} conectada · ${a ? a.events.filter((e) => e.cal === ins.id).length : 0} eventos nas próximas 2 semanas`);
+        $('#calNome', s).value = ''; $('#calUrl', s).value = ''; renderCals();
+      };
+    }
+    // Face ID (chave de acesso)
+    const pk = $('#pkAdd', s);
+    if (pk) pk.onclick = async () => {
+      if (!window.PublicKeyCredential || !sb.auth.registerPasskey) { toast('Este navegador não suporta chave de acesso'); return; }
+      const { error } = await sb.auth.registerPasskey();
+      if (error) { toast(/cancel|abort|NotAllowed/i.test(error.message || '') ? 'Cancelado' : 'Não consegui ativar: ' + (error.message || '')); return; }
+      localStorage.setItem('sc-passkey', '1'); toast('🔐 Face ID ativado — use “Entrar com Face ID”'); pk.textContent = '✅ Face ID ativo — criar de novo';
+    };
     const orv = $('#openRev', s); if (orv) orv.onclick = () => { closeSheet(); setTimeout(openReview, 250); };
     const sn = $('#syncNow', s); if (sn) sn.onclick = async () => { await sync(true); openSettings(); };
     const lo = $('#logout', s); if (lo) lo.onclick = signOut;
@@ -1031,6 +1214,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'area') { areaFilter = t.dataset.k; localStorage.setItem('sc-area', areaFilter); render(); }
   else if (a === 'meeting') openMeeting();
   else if (a === 'review') openReview();
+  else if (a === 'ev') { const e = agendaShown[+t.dataset.k]; if (e) openEvent(e); }
   else if (a === 'ask') { query = t.dataset.q; tab = 'buscar'; render(); }
   else if (a === 'toggle') {
     const it = items.find((i) => i.id === id); if (!it) return;
@@ -1044,7 +1228,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
   if (appStarted && e.key.toLowerCase() === 'n' && !/input|textarea/i.test(document.activeElement.tagName) && !$('#sheet').classList.contains('show')) { e.preventDefault(); openCapture(); }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && appStarted) { refresh().then(checkDue); sync(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && appStarted) { refresh().then(checkDue); sync(); loadAgenda(); } });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1067,9 +1251,9 @@ let serverRanks = { q: null, map: new Map() };
 const iso = (t) => (t ? new Date(t).toISOString() : null);
 const ms = (v) => (v ? Date.parse(v) : null);
 const toRow = (i) => ({ id: i.id, type: i.type, text: i.text, tags: i.tags || [], created_at: iso(i.createdAt), updated_at: iso(i.updatedAt),
-  due: iso(i.due), status: i.status || null, notified: !!i.notified, snoozes: i.snoozes || 0, done_at: iso(i.doneAt), deleted: !!i.deleted });
+  due: iso(i.due), fim: iso(i.fim), status: i.status || null, notified: !!i.notified, snoozes: i.snoozes || 0, done_at: iso(i.doneAt), deleted: !!i.deleted });
 const fromRow = (r) => ({ id: r.id, type: r.type, text: r.text, tags: r.tags || [], createdAt: ms(r.created_at), updatedAt: ms(r.updated_at),
-  due: ms(r.due), status: r.status, notified: r.notified, snoozes: r.snoozes, doneAt: ms(r.done_at), deleted: r.deleted });
+  due: ms(r.due), fim: ms(r.fim), status: r.status, notified: r.notified, snoozes: r.snoozes, doneAt: ms(r.done_at), deleted: r.deleted });
 
 function setSync(st) { syncState = st; const d = document.querySelector('#hdrSync'); if (d) d.className = 'syncdot ' + st; }
 function scheduleSync(delay = 1500) { clearTimeout(scheduleSync.t); scheduleSync.t = setTimeout(() => sync(), delay); }
@@ -1090,7 +1274,7 @@ async function sync(manual) {
     // 2) baixa o que mudou em outros aparelhos (cursor = hora do servidor)
     let since = (await metaGet('pullCursor')) || '1970-01-01T00:00:00Z', changed = false;
     for (;;) {
-      const { data, error } = await sb.from('items').select('id,type,text,tags,created_at,updated_at,server_at,due,status,notified,snoozes,done_at,deleted')
+      const { data, error } = await sb.from('items').select('id,type,text,tags,created_at,updated_at,server_at,due,fim,status,notified,snoozes,done_at,deleted')
         .gt('server_at', since).order('server_at').limit(500);
       if (error) throw error;
       for (const r of data) {
@@ -1169,9 +1353,16 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
     ${isReset ? '' : `<input type="password" id="pw" placeholder="senha${isNew ? ' (mín. 8 caracteres)' : ''}" autocomplete="${isNew ? 'new-password' : 'current-password'}" minlength="${isNew ? 8 : 6}" required>`}
     <div class="msg ${ok ? 'ok' : 'err'}" id="lmsg">${esc(msg)}</div>
     <button class="big" type="submit">${isNew ? 'Criar conta' : isReset ? 'Enviar link' : 'Entrar'}</button>
+    ${mode === 'entrar' && window.PublicKeyCredential && sb.auth.signInWithPasskey ? '<button type="button" class="big ghost" id="pkIn">🔐 Entrar com Face ID</button>' : ''}
     ${mode !== 'entrar' ? '<button type="button" class="linkbtn" data-m="entrar">Já tenho conta — entrar</button>' : '<button type="button" class="linkbtn" data-m="criar">Criar conta</button><button type="button" class="linkbtn" data-m="senha" style="font-weight:600;color:var(--muted)">Esqueci a senha</button>'}
   </form>`;
   $('#app').querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => showLogin(b.dataset.m)));
+  const pkIn = $('#pkIn');
+  if (pkIn) pkIn.onclick = async () => {
+    const m = $('#lmsg'); m.className = 'msg'; m.textContent = 'Aguarde…';
+    const { error } = await sb.auth.signInWithPasskey();
+    if (error) { m.className = 'msg err'; m.textContent = /cancel|abort|NotAllowed/i.test(error.message || '') ? 'Cancelado.' : 'Ainda não há Face ID neste aparelho: entre com a senha e ative em Ajustes.'; }
+  };
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
     const email = $('#em').value.trim(), pw = $('#pw') && $('#pw').value, m = $('#lmsg'), btn = $('#lf button[type=submit]');
@@ -1220,7 +1411,11 @@ async function startApp() {
   if (p.toString()) history.replaceState(null, '', location.pathname);
   checkDue();
   setInterval(() => { checkDue(); if (tab === 'hoje' && !$('#sheet').classList.contains('show')) render(); }, 30000);
-  if (sb) { sync(); subscribePush(); setInterval(() => sync(), 60000); }
+  if (sb) {
+    sync(); subscribePush(); setInterval(() => sync(), 60000);
+    const cached = await metaGet('agenda'); if (cached && cached.events) { agenda = cached; render(); }
+    loadAgenda(); setInterval(() => loadAgenda(), 15 * 60e3);
+  }
 }
 
 (async function boot() {

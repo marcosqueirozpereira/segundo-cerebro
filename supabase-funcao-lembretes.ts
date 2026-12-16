@@ -3,8 +3,10 @@
 // POST {}                   → pg_cron a cada minuto: push dos lembretes vencidos
 // POST {modo}  + x-cron     → resumos agendados: "manha" (8h), "noite" (21h30), "semana" (domingo 21h30)
 // POST {modo, teste:true}   → o próprio usuário (com login) pede um resumo de teste
+// POST {acao:'agenda', de, ate} (com login) → eventos das agendas conectadas (iCal do Google/Outlook)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
+import ICAL from 'npm:ical.js@2.2.1';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -66,10 +68,96 @@ async function sendTo(userId: string, payload: unknown) {
   return sent;
 }
 
+/* ---------- agendas conectadas (link iCal secreto do Google / Outlook) ---------- */
+const SP_OFFSET = 3 * 3600e3; // horário "flutuante" (sem fuso) = Brasília
+
+// deno-lint-ignore no-explicit-any
+function eventsFromIcs(text: string, from: number, to: number, cal: any) {
+  // deno-lint-ignore no-explicit-any
+  const out: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  let comp: any;
+  try { comp = new ICAL.Component(ICAL.parse(text)); } catch (e) { return { events: out, error: 'arquivo de agenda inválido' }; }
+  for (const tz of comp.getAllSubcomponents('vtimezone')) {
+    try { ICAL.TimezoneService.register(tz); } catch (e) { /* ignora */ }
+  }
+  // deno-lint-ignore no-explicit-any
+  const toMs = (t: any) => {
+    if (!t) return null;
+    if (t.isDate) return Date.UTC(t.year, t.month - 1, t.day) + SP_OFFSET;
+    const z = t.zone;
+    if (!z || z === ICAL.Timezone.localTimezone || z.tzid === 'floating') return Date.UTC(t.year, t.month - 1, t.day, t.hour, t.minute, t.second) + SP_OFFSET;
+    return t.toUnixTime() * 1000;
+  };
+  const vevents = comp.getAllSubcomponents('vevent');
+  // deno-lint-ignore no-explicit-any
+  const masters = new Map<string, any>(), exceptions: any[] = [];
+  for (const ve of vevents) {
+    const ev = new ICAL.Event(ve);
+    if (ev.isRecurrenceException()) exceptions.push(ev); else masters.set(ev.uid, ev);
+  }
+  for (const ex of exceptions) { const m = masters.get(ex.uid); if (m) { try { m.relateException(ex); } catch (e) {} } }
+
+  // deno-lint-ignore no-explicit-any
+  const push = (ev: any, s: number, e: number, allDay: boolean, key: string) => {
+    if (e <= from || s >= to) return;
+    const status = (ev.component.getFirstPropertyValue('status') || '').toUpperCase();
+    if (status === 'CANCELLED') return;
+    out.push({
+      id: `${cal.id}:${ev.uid}:${key}`,
+      titulo: (ev.summary || '(sem título)').trim(),
+      inicio: s, fim: e, diaTodo: allDay,
+      local: (ev.location || '').trim(),
+      cal: cal.id, calNome: cal.nome, cor: cal.cor, area: cal.area,
+    });
+  };
+
+  for (const ev of masters.values()) {
+    try {
+      if (ev.isRecurring()) {
+        const it = ev.iterator();
+        let next, n = 0;
+        while ((next = it.next()) && n++ < 1500) {
+          const det = ev.getOccurrenceDetails(next);
+          const s = toMs(det.startDate), e = toMs(det.endDate) || s + 3600e3;
+          if (s >= to) break;
+          if (det.item.component.getFirstPropertyValue('status') && String(det.item.component.getFirstPropertyValue('status')).toUpperCase() === 'CANCELLED') continue;
+          push(det.item, s, e, det.startDate.isDate, String(s));
+        }
+      } else {
+        const s = toMs(ev.startDate); if (s == null) continue;
+        const e = toMs(ev.endDate) || (ev.startDate.isDate ? s + 86400e3 : s + 3600e3);
+        push(ev, s, e, ev.startDate.isDate, String(s));
+      }
+    } catch (e) { /* evento malformado: pula */ }
+  }
+  out.sort((a, b) => a.inicio - b.inicio);
+  return { events: out };
+}
+
+async function loadAgenda(userId: string, from: number, to: number) {
+  const { data: cals } = await sb.from('calendars').select('id,nome,url,cor,area').eq('user_id', userId);
+  // deno-lint-ignore no-explicit-any
+  const events: any[] = [], erros: { cal: string; erro: string }[] = [];
+  await Promise.all((cals ?? []).map(async (c) => {
+    try {
+      const url = String(c.url).trim().replace(/^webcal:\/\//i, 'https://');
+      const r = await fetch(url, { headers: { 'User-Agent': 'SegundoCerebro/1.0' }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error('a agenda respondeu ' + r.status);
+      const { events: ev, error } = eventsFromIcs(await r.text(), from, to, c);
+      if (error) throw new Error(error);
+      events.push(...ev);
+    } catch (e) { erros.push({ cal: c.nome, erro: String((e as Error).message || e) }); }
+  }));
+  events.sort((a, b) => a.inicio - b.inicio);
+  return { events, erros };
+}
+
 /* ---------- resumos da secretária ---------- */
-function buildDigest(modo: string, its: Item[], now: number) {
+// deno-lint-ignore no-explicit-any
+function buildDigest(modo: string, its: Item[], now: number, agenda: any[] = []) {
   const d0 = dayStart(now), d1 = d0 + DAY;
-  const pend = its.filter((i) => i.status === 'pendente' && i.due).map((i) => ({ ...i, t: Date.parse(i.due!) })).sort((a, b) => a.t - b.t);
+  const pend = its.filter((i) => i.status === 'pendente' && i.due && i.type !== 'compromisso').map((i) => ({ ...i, t: Date.parse(i.due!) })).sort((a, b) => a.t - b.t);
 
   if (modo === 'manha') {
     const hoje = pend.filter((i) => i.t >= d0 && i.t < d1);
@@ -80,6 +168,14 @@ function buildDigest(modo: string, its: Item[], now: number) {
     let body = hoje.length ? `${plural(hoje.length, 'coisa')} para hoje (${areas})` : 'Nada agendado para hoje 🎉';
     if (atras.length) body += ` · ${plural(atras.length, 'atrasada')}`;
     if (hoje.length) body += `\nPrimeiro: ${hhmm(hoje[0].t)} — ${titleOf(hoje[0].text)}`;
+    // agenda: compromissos do app + agendas conectadas
+    const comp = its.filter((i) => i.type === 'compromisso' && i.status === 'pendente' && i.due && Date.parse(i.due) >= d0 && Date.parse(i.due) < d1)
+      .map((i) => ({ inicio: Date.parse(i.due!), titulo: titleOf(i.text), diaTodo: false }));
+    const ag = [...agenda, ...comp].filter((e) => e.inicio < d1 && (e.fim ?? e.inicio + 1) > d0).sort((a, b) => a.inicio - b.inicio);
+    if (ag.length) {
+      const prim = ag.find((e) => !e.diaTodo);
+      body = `📅 ${plural(ag.length, 'compromisso')}${prim ? ` · ${hhmm(prim.inicio)} ${prim.titulo}` : ''}\n` + body;
+    }
     return { kind: 'digest', modo, title: '☀️ Bom dia! Seu dia', body, url: './' };
   }
 
@@ -131,26 +227,35 @@ async function digest(modo: string, onlyUser?: string) {
       .eq('user_id', u).eq('deleted', false)
       .or(`status.eq.pendente,status.eq.naofiz,and(type.eq.reuniao,created_at.gte.${since})`)
       .limit(1000);
-    sent += await sendTo(u, buildDigest(modo, (its ?? []) as Item[], now));
+    let agenda: unknown[] = [];
+    if (modo === 'manha') { try { agenda = (await loadAgenda(u, dayStart(now), dayStart(now) + DAY)).events; } catch (_e) { /* segue sem agenda */ } }
+    // deno-lint-ignore no-explicit-any
+    sent += await sendTo(u, buildDigest(modo, (its ?? []) as Item[], now, agenda as any[]));
   }
   return { modo, users: users.length, sent };
 }
 
 /* ---------- lembretes vencidos (a cada minuto) ---------- */
 async function dueReminders() {
-  const { data: due, error } = await sb.from('items')
-    .select('id,user_id,text,due')
+  const now = Date.now();
+  const { data: rows, error } = await sb.from('items')
+    .select('id,user_id,text,due,type')
     .eq('status', 'pendente').eq('notified', false).eq('deleted', false)
-    .lte('due', new Date().toISOString())
+    .lte('due', new Date(now + 15 * 60e3).toISOString())
     .limit(100);
   if (error) throw error;
+  // tarefa: na hora; compromisso: 15 minutos antes
+  const due = (rows ?? []).filter((it) => it.type === 'compromisso' || Date.parse(it.due) <= now);
   let sent = 0;
-  for (const it of due ?? []) {
-    sent += await sendTo(it.user_id, { id: it.id, title: titleOf(it.text), due: it.due });
+  for (const it of due) {
+    const payload = it.type === 'compromisso'
+      ? { id: it.id, kind: 'evento', title: titleOf(it.text), due: it.due, body: `📅 Às ${hhmm(Date.parse(it.due))}` + (Date.parse(it.due) > now ? ` (em ${Math.max(1, Math.round((Date.parse(it.due) - now) / 60000))} min)` : '') }
+      : { id: it.id, title: titleOf(it.text), due: it.due };
+    sent += await sendTo(it.user_id, payload);
     // marca avisado sem mudar updated_at (assim não "ganha" de uma edição feita no aparelho)
     await sb.from('items').update({ notified: true }).eq('id', it.id);
   }
-  return { due: due?.length ?? 0, sent };
+  return { due: due.length, sent };
 }
 
 Deno.serve(async (req) => {
@@ -161,6 +266,13 @@ Deno.serve(async (req) => {
     webpush.setVapidDetails('https://github.com/marcosqueirozpereira/segundo-cerebro', pub, priv);
 
     const body = await req.json().catch(() => ({}));
+    if (body.acao === 'agenda') {
+      const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const { data, error } = await sb.auth.getUser(token);
+      if (error || !data.user) return json({ error: 'login necessário' }, 401);
+      const de = Number(body.de) || dayStart(Date.now()), ate = Math.min(Number(body.ate) || de + 15 * DAY, de + 62 * DAY);
+      return json(await loadAgenda(data.user.id, de, ate));
+    }
     const modo = ['manha', 'noite', 'semana'].includes(body.modo) ? body.modo : null;
     if (!modo) return json(await dueReminders());
 
