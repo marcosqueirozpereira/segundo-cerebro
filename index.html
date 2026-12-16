@@ -1167,6 +1167,8 @@ async function openSettings() {
       $('#calAdd', s).onclick = async () => {
         const nome = $('#calNome', s).value.trim() || AREAS[calArea].label, url = $('#calUrl', s).value.trim();
         if (!/^(https?|webcal):\/\/\S+$/i.test(url)) { toast('Cole o link iCal (começa com https:// ou webcal://)'); return; }
+        if (/calendar\/embed|calendar\.google\.com\/calendar\/(u\/\d+\/)?r\b|cid=/i.test(url)) { toast('Esse é o link de incorporar/visualizar. Use o “Endereço secreto no formato iCal” (termina em .ics)'); return; }
+        if (/\/public\/basic\.ics/i.test(url)) { toast('Esse é o endereço público — só funciona se a agenda for pública. Prefira o “Endereço secreto no formato iCal”'); }
         const btn = $('#calAdd', s); btn.disabled = true; btn.textContent = 'Conectando…';
         const { data: ins, error } = await sb.from('calendars').insert({ nome, url, cor: calCor, area: calArea, user_id: session.user.id }).select('id').single();
         if (error) { btn.disabled = false; btn.textContent = 'Conectar agenda'; toast('Não consegui salvar'); return; }
