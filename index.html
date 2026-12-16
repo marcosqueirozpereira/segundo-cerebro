@@ -131,6 +131,14 @@ mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;bo
 .status.ok{color:#15803d;background:color-mix(in srgb,var(--green) 16%,transparent)}
 .status.warn{color:#b45309;background:color-mix(in srgb,var(--amber) 18%,transparent)}
 .hidden{display:none!important}
+.whenhint{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--amber) 18%,var(--card));border:2px solid color-mix(in srgb,var(--amber) 50%,transparent);margin:0 0 8px}
+.whenhint.on{background:color-mix(in srgb,var(--green) 16%,var(--card));border-color:color-mix(in srgb,var(--green) 50%,transparent)}
+.micbtn{float:right;margin-top:-4px;padding:8px 12px;border-radius:12px;background:var(--bg);font-weight:700;font-size:14px}
+.micbtn.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.toggle{display:flex;align-items:center;gap:12px;padding:12px;background:var(--bg);border-radius:14px;margin-bottom:8px;font-weight:600}
+.toggle input{width:22px;height:22px}
+.toggle small{display:block;color:var(--muted);font-weight:500}
 .areabar{margin:-4px 0 14px}
 .areabar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .areabar .chip{padding:8px 4px;font-size:13px;text-align:center}
@@ -162,6 +170,7 @@ mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;bo
 <div class="app" id="app"></div>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
+<script src="parsewhen.js"></script>
 
 <nav class="bottom" aria-label="Navegação">
   <button data-tab="hoje" class="on"><span class="i">☀️</span>Hoje</button>
@@ -355,6 +364,7 @@ function renderHoje() {
   <div class="pills">${pill(late.length, 'atrasado', 'red')}${pill(today.length, 'hoje', 'amber')}${pill(soon.length, 'próx. 7 dias', 'brand')}</div>
   ${hero}
   ${meetingCard()}
+  ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
   <section><h2><span class="dot" style="background:var(--amber)"></span>Hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
   ${missed.length ? `<section><h2><span class="dot" style="background:#94a3b8"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
@@ -519,6 +529,7 @@ const quickTimes = () => [
 ];
 
 /* captura em um toque */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function openCapture(type = 'nota') {
   let sel = TYPES[type] ? type : 'nota';
   if (sel === 'reuniao') return openMeeting();
@@ -529,7 +540,9 @@ function openCapture(type = 'nota') {
     <h3>Capturar</h3>
     <div class="chips" id="types">${Object.entries(TYPES).map(([k, T]) => `<button class="chip ${k === sel ? 'on' : ''}" style="--c:${T.color}" data-k="${k}">${T.icon} ${T.label}</button>`).join('')}</div>
     <div class="chips" id="areas" style="margin-top:8px">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    ${SR ? '<button class="micbtn" id="mic" type="button">🎙️ Falar</button>' : ''}
     <textarea class="cap" id="txt" placeholder="1ª linha = título. Depois, os detalhes.\nUse #tags, ex.: #trabalho #mba"></textarea>
+    <button class="whenhint hidden" id="whenHint" type="button"></button>
     ${recentTags.length ? `<div class="chips" id="rtags">${recentTags.map((t) => `<button class="chip" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="remind">
       <label style="display:flex;align-items:center;gap:10px;font-weight:700"><input type="checkbox" id="rem" style="width:22px;height:22px"> ⏰ Lembrar em…</label>
@@ -548,7 +561,7 @@ function openCapture(type = 'nota') {
       const b = e.target.closest('.chip'); if (!b) return;
       if (b.dataset.k === 'reuniao') { const t = txt.value.trim(); closeSheet(); setTimeout(() => openMeeting(t ? { titulo: t.split('\n')[0], area } : null), 250); return; }
       sel = b.dataset.k; s.querySelectorAll('#types .chip').forEach((c) => c.classList.toggle('on', c === b));
-      if (sel === 'tarefa' && !rem.checked) { setRem(true); setDue(qt[0][1]); }
+      if (sel === 'tarefa' && !rem.checked) { if (window.parseWhen && window.parseWhen(txt.value)) { txt.dispatchEvent(new Event('input')); } else { setRem(true); setDue(qt[0][1]); } }
       txt.focus();
     };
     $('#areas', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#areas .chip').forEach((c) => c.classList.toggle('on', c === b)); };
@@ -571,7 +584,76 @@ function openCapture(type = 'nota') {
     };
     $('#save', s).onclick = save;
     txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); });
+    // secretária: entende "amanhã às 10", "sexta 14h", "dia 20/12"…
+    const hint = $('#whenHint', s); let found = null, applied = false, manual = false;
+    const applyFound = () => { if (!found) return; setRem(true); setDue(found.due); applied = true; hint.classList.add('on'); hint.textContent = `✅ Lembrete: ${found.label}`; };
+    const detect = () => {
+      found = window.parseWhen ? window.parseWhen(txt.value) : null;
+      if (!found) { hint.classList.add('hidden'); if (applied && !manual) { setRem(false); due = null; } applied = false; return; }
+      hint.classList.remove('hidden');
+      if (manual) { hint.classList.remove('on'); hint.textContent = `⏰ Entendi “${found.label}” — usar?`; return; }
+      if (sel === 'tarefa' || applied) applyFound();
+      else { hint.classList.remove('on'); hint.textContent = `⏰ Lembrar ${found.label}?`; }
+    };
+    hint.onclick = () => { manual = false; applyFound(); };
+    txt.addEventListener('input', () => { clearTimeout(detect.t); detect.t = setTimeout(detect, 300); });
+    box.addEventListener('click', (e) => { if (e.target.closest('.chip')) manual = true; });
+    dt.addEventListener('change', () => { manual = true; });
+    // ditado por voz (quando o navegador permite; senão use o microfone do teclado)
+    const mic = $('#mic', s);
+    if (mic) {
+      let rec = null;
+      mic.onclick = () => {
+        if (rec) { rec.stop(); return; }
+        rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
+        const base = txt.value.trim() ? txt.value.trimEnd() + ' ' : '';
+        rec.onresult = (e) => { txt.value = base + [...e.results].map((r) => r[0].transcript).join(' '); detect(); };
+        rec.onend = () => { rec = null; mic.classList.remove('rec'); mic.textContent = '🎙️ Falar'; detect(); txt.focus(); };
+        rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Permita o microfone, ou use o 🎙️ do teclado'); };
+        mic.classList.add('rec'); mic.textContent = '■ Parar'; rec.start();
+      };
+    }
     setTimeout(() => txt.focus(), 250);
+  });
+}
+
+/* ---------- secretária: revisão da semana e "passar para amanhã" ---------- */
+async function moveToTomorrow(ids) {
+  let n = 0;
+  for (const id of ids) {
+    const it = items.find((i) => i.id === id);
+    if (!it || !it.due || (it.status !== 'pendente' && it.status !== 'naofiz')) continue;
+    const d = new Date(it.due), nd = new Date(); nd.setDate(nd.getDate() + 1); nd.setHours(d.getHours(), d.getMinutes(), 0, 0);
+    Object.assign(it, { due: nd.getTime(), status: 'pendente', notified: false, snoozes: (it.snoozes || 0) + 1 });
+    await dbPut(it); scheduleTrigger(it); n++;
+  }
+  await refresh();
+  toast(n ? `➡️ ${n} passad${n > 1 ? 'as' : 'a'} para amanhã` : 'Nada para mover');
+}
+
+function openReview() {
+  const now = Date.now(), t0 = sod();
+  const v = vis();
+  const pend = v.filter((i) => i.due && i.status === 'pendente').sort((a, b) => a.due - b.due);
+  const late = pend.filter((i) => i.due < now);
+  const naofiz = v.filter((i) => i.status === 'naofiz').sort((a, b) => b.due - a.due);
+  const cobrar = pend.filter((i) => /^cobrar\b/i.test(i.text));
+  const prox = pend.filter((i) => i.due >= now && i.due < t0 + 8 * DAY);
+  const reun = v.filter((i) => i.type === 'reuniao' && i.createdAt >= t0 - 7 * DAY).sort((a, b) => b.createdAt - a.createdAt);
+  const feitos = v.filter((i) => i.status === 'feito' && i.doneAt >= t0 - 7 * DAY).length;
+  const sec = (title, arr, extra = '') => arr.length ? `<section><h2>${title} (${arr.length})</h2>${extra}${listHTML(arr.slice(0, 12))}</section>` : '';
+  openSheet(`<h3>📅 Revisão da semana</h3>
+    <p class="hint">${feitos ? `✅ Você concluiu <b>${feitos}</b> coisa${feitos > 1 ? 's' : ''} nos últimos 7 dias. ` : ''}Passe por cada bloco: reagende, conclua ou apague. Leva uns 5 minutos.</p>
+    ${sec('⚠️ Atrasadas', late, `<button class="big ghost" id="lateTomorrow" style="margin:0 0 8px">➡️ Passar todas para amanhã</button>`)}
+    ${sec('✖ Não fiz', naofiz, `<button class="big ghost" id="nfTomorrow" style="margin:0 0 8px">➡️ Reagendar todas para amanhã</button>`)}
+    ${sec('📣 Para cobrar', cobrar)}
+    ${sec('📌 Próximos 7 dias', prox)}
+    ${sec('👥 Reuniões da semana', reun)}
+    ${!late.length && !naofiz.length && !prox.length && !reun.length ? '<div class="empty">Semana tranquila — nada pendente. 🎉</div>' : ''}
+    <button class="big" id="doneReview" style="margin-top:16px">Concluir revisão</button>`, (s) => {
+    const lt = $('#lateTomorrow', s); if (lt) lt.onclick = () => { closeSheet(); moveToTomorrow(late.map((i) => i.id)); };
+    const nf = $('#nfTomorrow', s); if (nf) nf.onclick = () => { closeSheet(); moveToTomorrow(naofiz.map((i) => i.id)); };
+    $('#doneReview', s).onclick = () => { localStorage.setItem('sc-last-review', Date.now()); closeSheet(); render(); toast('Revisão feita ✓ Boa semana!'); };
   });
 }
 
@@ -864,7 +946,12 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt 
 
 async function askPersist() { try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {} }
 
+async function loadPrefs() {
+  if (!sb || !session) return {};
+  try { const { data } = await sb.from('prefs').select('manha,noite,semana').maybeSingle(); return data || {}; } catch (e) { return {}; }
+}
 async function openSettings() {
+  const prefs = await loadPrefs();
   const perm = 'Notification' in window ? Notification.permission : 'indisponível';
   const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
   const trig = 'Notification' in window && 'showTrigger' in Notification.prototype;
@@ -873,6 +960,13 @@ async function openSettings() {
     <b>Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
     <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado (até ~1 min de atraso). ✓' : sb ? 'Ative para receber avisos mesmo com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'} Também dá para usar “📅 Pôr na agenda” em qualquer lembrete.</p>
     ${perm !== 'granted' ? '<button class="big" id="en">Ativar avisos</button>' : '<button class="big ghost" id="test">Testar aviso</button>'}
+    ${session ? `<br><b>🤵 Secretária</b>
+    <p>Avisos automáticos no celular (precisa dos avisos ativados).</p>
+    <label class="toggle"><input type="checkbox" data-pref="manha" ${prefs.manha !== false ? 'checked' : ''}><span>☀️ Resumo da manhã<small>todo dia às 8h</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span>🌙 Fechamento do dia<small>21h30 — o que ficou, com “passar para amanhã”</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo 21h30</small></span></label>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button class="big ghost" data-test="manha" style="font-size:14px;padding:12px 4px">Testar ☀️</button><button class="big ghost" data-test="noite" style="font-size:14px;padding:12px 4px">Testar 🌙</button><button class="big ghost" data-test="semana" style="font-size:14px;padding:12px 4px">Testar 📅</button></div>
+    <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>` : ''}
     ${isIOS() && !isStandalone() ? '<p>📱 No iPhone: toque em Compartilhar → <b>Adicionar à Tela de Início</b>. Avisos só funcionam no app instalado.</p>' : ''}
     ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst">📲 Instalar o app</button>' : ''}
     <br><b>Seus dados</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
@@ -885,6 +979,23 @@ async function openSettings() {
     const en = $('#en', s); if (en) en.onclick = enableNotifs;
     const te = $('#test', s); if (te) te.onclick = async () => { const ok = await showNotif({ id: 'teste', text: 'Teste do Segundo Cérebro' }); toast(ok ? 'Aviso enviado' : 'Não consegui mostrar o aviso'); };
     const ins = $('#inst', s); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; closeSheet(); };
+    s.querySelectorAll('[data-pref]').forEach((cb) => (cb.onchange = async () => {
+      const row = { user_id: session.user.id, updated_at: new Date().toISOString() };
+      s.querySelectorAll('[data-pref]').forEach((c) => (row[c.dataset.pref] = c.checked));
+      const { error } = await sb.from('prefs').upsert(row, { onConflict: 'user_id' });
+      toast(error ? 'Não consegui salvar (sem internet?)' : 'Secretária atualizada ✓');
+    }));
+    s.querySelectorAll('[data-test]').forEach((b) => (b.onclick = async () => {
+      if (!pushOn) { toast('Ative os avisos primeiro'); return; }
+      await sync();
+      try {
+        const r = await fetch(CFG.supabaseUrl + '/functions/v1/lembretes', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify({ modo: b.dataset.test, teste: true }) });
+        const j = await r.json(); toast(j.sent ? 'Enviado — confira a notificação' : 'Não chegou em nenhum aparelho');
+      } catch (e) { toast('Sem conexão'); }
+    }));
+    const orv = $('#openRev', s); if (orv) orv.onclick = () => { closeSheet(); setTimeout(openReview, 250); };
     const sn = $('#syncNow', s); if (sn) sn.onclick = async () => { await sync(true); openSettings(); };
     const lo = $('#logout', s); if (lo) lo.onclick = signOut;
     $('#exp', s).onclick = () => {
@@ -919,6 +1030,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'filter') { tudoFilter = t.dataset.k; render(); }
   else if (a === 'area') { areaFilter = t.dataset.k; localStorage.setItem('sc-area', areaFilter); render(); }
   else if (a === 'meeting') openMeeting();
+  else if (a === 'review') openReview();
   else if (a === 'ask') { query = t.dataset.q; tab = 'buscar'; render(); }
   else if (a === 'toggle') {
     const it = items.find((i) => i.id === id); if (!it) return;
@@ -938,6 +1050,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('message', async (e) => {
     if (e.data?.type === 'refresh') { refresh(); scheduleSync(300); }
+    if (e.data?.type === 'mover') { await refresh(); moveToTomorrow(e.data.ids || []); }
+    if (e.data?.type === 'revisao') { await refresh(); openReview(); }
     if (e.data?.type === 'checkin') { await refresh(); const it = items.find((i) => i.id === e.data.id); if (it && it.status === 'pendente') openCheckin(it); }
   });
 }
@@ -1098,7 +1212,9 @@ async function startApp() {
   $('nav.bottom').classList.remove('hidden'); $('#fab').classList.remove('hidden');
   await refresh();
   const p = new URLSearchParams(location.search);
-  if (p.get('meeting')) openMeeting();
+  if (p.get('mover')) await moveToTomorrow(p.get('mover').split(',').filter(Boolean));
+  if (p.get('revisao')) openReview();
+  else if (p.get('meeting')) openMeeting();
   else if (p.get('capture')) openCapture(p.get('capture') === '1' ? 'nota' : p.get('capture'));
   else if (p.get('checkin')) { const it = items.find((i) => i.id === p.get('checkin')); if (it && it.status === 'pendente') openCheckin(it); }
   if (p.toString()) history.replaceState(null, '', location.pathname);

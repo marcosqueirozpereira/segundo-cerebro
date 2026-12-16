@@ -1,9 +1,9 @@
 /* Segundo Cérebro — service worker
    - Offline: guarda os arquivos do app em cache.
    - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
-const CACHE = 'sc-v3';
+const CACHE = 'sc-v4';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest', './config.js', './supabase.js',
+  './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
 ];
 
@@ -91,6 +91,12 @@ async function pushToServer(it) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data && e.data.text() }; }
+  if (d.kind === 'digest') {
+    const o = { body: d.body, tag: 'digest-' + d.modo, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+      data: { kind: 'digest', modo: d.modo, url: d.url || './', ids: d.ids || [] }, actions: d.actions || [] };
+    e.waitUntil(self.registration.showNotification(d.title, o).catch(() => { delete o.actions; return self.registration.showNotification(d.title, o); }));
+    return;
+  }
   const opts = {
     body: 'Você fez? Toque para responder', tag: d.id || 'lembrete', data: { id: d.id }, requireInteraction: true, renotify: true,
     icon: 'icon-192.png', badge: 'icon-192.png',
@@ -103,8 +109,23 @@ self.addEventListener('push', (e) => {
   })());
 });
 
+async function openApp(url, msg) {
+  const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (list.length) { await list[0].focus(); if (msg) list[0].postMessage(msg); return; }
+  await self.clients.openWindow(url);
+}
 self.addEventListener('notificationclick', (e) => {
-  const id = e.notification.data && e.notification.data.id;
+  const nd = e.notification.data || {};
+  if (nd.kind === 'digest') {
+    e.notification.close();
+    if (e.action === 'amanha' && nd.ids && nd.ids.length) {
+      e.waitUntil(openApp('./?mover=' + nd.ids.join(','), { type: 'mover', ids: nd.ids }));
+    } else if (nd.modo === 'semana') {
+      e.waitUntil(openApp('./?revisao=1', { type: 'revisao' }));
+    } else e.waitUntil(openApp(nd.url || './', null));
+    return;
+  }
+  const id = nd.id;
   e.notification.close();
   e.waitUntil((async () => {
     let it = null;
