@@ -25,6 +25,8 @@ const OFFSET = -3 * 3600e3; // Brasil sem horário de verão
 const dayStart = (t: number) => Math.floor((t + OFFSET) / DAY) * DAY - OFFSET;
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 const titleOf = (text: string) => String(text || '').split('\n')[0].replace(/#[\p{L}\p{N}_-]+/gu, '').trim().slice(0, 80) || 'Lembrete';
+// atendimento confidencial: o aviso nunca mostra o conteúdo
+const tituloDe = (it: { type?: string; text: string }) => (it.type === 'atendimento' ? '🔒 Atendimento confidencial' : titleOf(it.text));
 const plural = (n: number, s: string, p = s + 's') => `${n} ${n === 1 ? s : p}`;
 
 type Item = { id: string; type: string; text: string; tags: string[]; due: string | null; status: string | null; created_at: string };
@@ -167,10 +169,10 @@ function buildDigest(modo: string, its: Item[], now: number, agenda: any[] = [])
     const areas = Object.entries(porArea).map(([k, v]) => `${v} ${k}`).join(' ');
     let body = hoje.length ? `${plural(hoje.length, 'coisa')} para hoje (${areas})` : 'Nada agendado para hoje 🎉';
     if (atras.length) body += ` · ${plural(atras.length, 'atrasada')}`;
-    if (hoje.length) body += `\nPrimeiro: ${hhmm(hoje[0].t)} — ${titleOf(hoje[0].text)}`;
+    if (hoje.length) body += `\nPrimeiro: ${hhmm(hoje[0].t)} — ${tituloDe(hoje[0])}`;
     // agenda: compromissos do app + agendas conectadas
     const comp = its.filter((i) => i.type === 'compromisso' && i.status === 'pendente' && i.due && Date.parse(i.due) >= d0 && Date.parse(i.due) < d1)
-      .map((i) => ({ inicio: Date.parse(i.due!), titulo: titleOf(i.text), diaTodo: false }));
+      .map((i) => ({ inicio: Date.parse(i.due!), titulo: tituloDe(i), diaTodo: false }));
     const ag = [...agenda, ...comp].filter((e) => e.inicio < d1 && (e.fim ?? e.inicio + 1) > d0).sort((a, b) => a.inicio - b.inicio);
     if (ag.length) {
       const prim = ag.find((e) => !e.diaTodo);
@@ -185,7 +187,7 @@ function buildDigest(modo: string, its: Item[], now: number, agenda: any[] = [])
     if (!ficaram.length) {
       return { kind: 'digest', modo, title: '🌙 Dia fechado ✅', body: `Nada ficou pendente.${amanha.length ? ` Amanhã: ${plural(amanha.length, 'coisa')}.` : ''} Bom descanso!`, url: './' };
     }
-    const lista = ficaram.slice(0, 3).map((i) => '• ' + titleOf(i.text)).join('\n') + (ficaram.length > 3 ? `\n+${ficaram.length - 3}` : '');
+    const lista = ficaram.slice(0, 3).map((i) => '• ' + tituloDe(i)).join('\n') + (ficaram.length > 3 ? `\n+${ficaram.length - 3}` : '');
     return {
       kind: 'digest', modo, title: `🌙 Ficaram ${plural(ficaram.length, 'pendência', 'pendências')}`, body: lista + '\nPassar para amanhã?',
       url: './', ids: ficaram.map((i) => i.id),
@@ -249,8 +251,8 @@ async function dueReminders() {
   let sent = 0;
   for (const it of due) {
     const payload = it.type === 'compromisso'
-      ? { id: it.id, kind: 'evento', title: titleOf(it.text), due: it.due, body: `📅 Às ${hhmm(Date.parse(it.due))}` + (Date.parse(it.due) > now ? ` (em ${Math.max(1, Math.round((Date.parse(it.due) - now) / 60000))} min)` : '') }
-      : { id: it.id, title: titleOf(it.text), due: it.due };
+      ? { id: it.id, kind: 'evento', title: tituloDe(it), due: it.due, body: `📅 Às ${hhmm(Date.parse(it.due))}` + (Date.parse(it.due) > now ? ` (em ${Math.max(1, Math.round((Date.parse(it.due) - now) / 60000))} min)` : '') }
+      : { id: it.id, title: tituloDe(it), due: it.due };
     sent += await sendTo(it.user_id, payload);
     // marca avisado sem mudar updated_at (assim não "ganha" de uma edição feita no aparelho)
     await sb.from('items').update({ notified: true }).eq('id', it.id);

@@ -165,6 +165,18 @@ details.help ol{padding-left:18px;margin:8px 0}
 .areabar .chip{padding:8px 4px;font-size:13px;text-align:center}
 .answer li.sub{list-style:none;margin:12px 0 2px -20px;font-weight:800;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .meetcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);border-left:6px solid #3b82f6;margin-bottom:6px}
+.aibtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:13px;border-radius:var(--r);font-weight:800;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;box-shadow:var(--shadow)}
+.ai{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);border-top:6px solid #7c3aed;margin-top:12px}
+.ai .lead{font-size:13px;font-weight:800;color:#7c3aed;text-transform:uppercase;letter-spacing:.04em}
+.ai .txt{font-size:17px;line-height:1.5;margin:8px 0 4px;white-space:pre-wrap}
+.ai .cite{display:inline-block;min-width:22px;padding:0 6px;margin:0 1px;border-radius:8px;background:#ede9fe;color:#5b21b6;font-size:13px;font-weight:800;vertical-align:1px}
+.ai .src{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);border-left:4px solid var(--c,#7c3aed)}
+.ai .src small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.ai .src q{display:block;font-style:italic;margin-top:4px;line-height:1.4}
+.ai .dots::after{content:'…';animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
+.quote{background:#ede9fe;color:#3b0764;border-radius:12px;padding:10px 12px;margin:8px 0;font-style:italic;line-height:1.4}
+.quote small{display:block;font-style:normal;font-weight:800;font-size:12px;margin-bottom:2px}
+.drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;color:var(--muted);margin:8px 0}
 .meetcard b{display:block}.meetcard span{color:var(--muted);font-size:14px}
 .mt h4{margin:16px 2px 6px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .mt input[type=text],.mt input[type=date],.mt textarea,.mt select{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px}
@@ -220,6 +232,7 @@ const TYPES = {
   nota:    { label: 'Nota',    icon: '📝', color: '#64748b' },
   tarefa:  { label: 'Tarefa',  icon: '✅', color: '#22c55e' },
   compromisso: { label: 'Compromisso', icon: '📅', color: '#0ea5e9' },
+  atendimento: { label: 'Atendimento', icon: '🔒', color: '#be185d' },
 };
 const DAY = 86400000;
 
@@ -295,6 +308,7 @@ function withArea(text, area) {
 }
 const dismissed = new Set(); // check-ins adiados "pra depois" nesta sessão
 let checkinOpen = null;
+let onSheetClose = null;
 
 async function refresh() { items = await dbAll(); render(); updateBadge(); }
 
@@ -320,7 +334,9 @@ const relIn = (t) => {
   const h = Math.floor(m / 60), r = m % 60;
   return `em ${h}h${r ? String(r).padStart(2, '0') : ''}`;
 };
-const titleOf = (it) => (it.text || '').split('\n')[0].replace(/#[\p{L}\p{N}_-]+/gu, '').trim() || '(sem título)';
+const rawTitle = (it) => (it.text || '').split('\n')[0].replace(/#[\p{L}\p{N}_-]+/gu, '').trim() || '(sem título)';
+const CONF_TITLE = '🔒 Atendimento confidencial';
+const titleOf = (it) => (isConf(it) && !confOpen() ? CONF_TITLE : rawTitle(it));
 const bodyOf = (it) => (it.text || '').split('\n').slice(1).join('\n').trim();
 const tagsOf = (text) => [...new Set((String(text).match(/#[\p{L}\p{N}_-]+/gu) || []).map((t) => t.slice(1).toLowerCase()))];
 const toLocalInput = (t) => { const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -357,6 +373,145 @@ function rowHTML(it, opts = {}) {
   </div>`;
 }
 const listHTML = (arr, opts) => arr.length ? `<div class="list">${arr.map((i) => rowHTML(i, opts)).join('')}</div>` : '';
+
+
+
+/* ---------- IA (Gemini): busca por sentido, respostas com citação, ata de transcrição ---------- */
+const iaConf = () => localStorage.getItem('sc-ia-conf') === '1'; // espelho local de prefs.ia_conf (só para a interface)
+let ai = { q: '', state: '', data: null, err: '' };
+let idxRun = null;
+async function callIA(acao, payload = {}) {
+  if (!sb || !session) throw new Error('login');
+  const { data } = await sb.auth.getSession();
+  const tok = data.session ? data.session.access_token : session.access_token;
+  const r = await fetch(CFG.supabaseUrl + '/functions/v1/cerebro-ia', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + tok },
+    body: JSON.stringify({ acao, ...payload }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'erro ' + r.status);
+  return j;
+}
+function indexNow() {
+  if (!sb || !session || !navigator.onLine) return Promise.resolve();
+  if (idxRun) return idxRun;
+  idxRun = (async () => {
+    try { for (let k = 0; k < 30; k++) { const r = await callIA('indexar'); if (!r.restantes || r.cota) break; } }
+    catch (e) { console.warn('indexar', e.message); }
+    finally { idxRun = null; }
+  })();
+  return idxRun;
+}
+function indexSoon(ms = 8000) { clearTimeout(indexSoon.t); indexSoon.t = setTimeout(indexNow, ms); }
+
+async function askAI(q) {
+  q = String(q || '').trim(); if (!q) return;
+  if (!session) { toast('Entre na conta para usar a IA'); return; }
+  if (!navigator.onLine) { toast('A IA precisa de internet — a busca normal continua funcionando'); return; }
+  ai = { q, state: 'loading', data: null, err: '' }; paintAI();
+  try {
+    await Promise.race([indexNow(), new Promise((r) => setTimeout(r, 12000))]); // o que acabou de anotar também entra
+    const data = await callIA('perguntar', { pergunta: q });
+    if (ai.q === q) ai = { q, state: 'ok', data, err: '' };
+  } catch (e) {
+    if (ai.q === q) ai = { q, state: 'err', data: null, err: e.message };
+  }
+  paintAI();
+}
+function paintAI() { const b = document.querySelector('#aibox'); if (b && tab === 'buscar') b.innerHTML = aiHTML(); }
+
+function findQuote(text, quote) {
+  // acha a citação no texto ignorando acentos, maiúsculas e espaços; devolve [início, fim] no texto original
+  const src = String(text || ''), map = []; let n = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = norm(src[i]).replace(/\s+/g, ' ');
+    if (c === ' ' && (n.endsWith(' ') || !n)) continue;
+    for (const ch of c) { n += ch; map.push(i); }
+  }
+  const clean = (x) => norm(x).replace(/[“”"«»…]/g, ' ').replace(/\s+/g, ' ').trim();
+  let q = clean(quote);
+  for (const cand of [q, q.slice(0, 80), q.slice(-60)]) {
+    if (cand.length < 8) continue;
+    const k = n.indexOf(cand);
+    if (k >= 0) return [map[k], map[Math.min(k + cand.length, map.length) - 1] + 1];
+  }
+  return null;
+}
+
+function aiHTML() {
+  if (!sb || !session || !query.trim()) return '';
+  if (ai.q !== query.trim() || !ai.state) return `<button class="aibtn" data-act="ai">✨ Perguntar à IA<span style="font-weight:600;opacity:.85;font-size:13px">· entende o sentido, em qualquer idioma</span></button>`;
+  if (ai.state === 'loading') return `<div class="ai"><div class="lead">✨ IA</div><div class="txt dots">Lendo suas anotações</div></div>`;
+  if (ai.state === 'err') {
+    const m = ai.err === 'sem_chave' ? 'A IA ainda não foi ligada. Vá em ⚙️ Ajustes → 🧠 Busca inteligente.'
+      : ai.err === 'cota' ? 'Limite grátis do Gemini atingido agora. Tente de novo em 1 minuto.' : 'Não consegui perguntar à IA agora (' + esc(ai.err) + ').';
+    return `<div class="ai"><div class="lead">✨ IA</div><div class="txt">${m}</div><button class="mini-btn" data-act="ai">Tentar de novo</button></div>`;
+  }
+  const d = ai.data || {};
+  if (!d.achou || !d.resposta) return `<div class="ai"><div class="lead">✨ IA</div><div class="txt">Não achei isso nas suas anotações.${iaConf() ? '' : ' <small style="color:var(--muted)">(atendimentos confidenciais ficam fora da IA)</small>'}</div></div>`;
+  const cits = d.citacoes || [];
+  const nums = [...new Set(cits.map((c) => c.n))];
+  const txt = esc(d.resposta).replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, g) => g.split(/\s*,\s*/).map((n) => `<button class="cite" data-act="cite" data-n="${n}">${n}</button>`).join(''));
+  const srcs = nums.map((n) => {
+    const c = cits.find((x) => x.n === n); const it = items.find((i) => i.id === c.item_id);
+    const T = TYPES[c.tipo] || TYPES.nota, lk = isConf({ type: c.tipo }) && !confOpen();
+    return `<button class="src" style="--c:${T.color}" data-act="cite" data-n="${n}">
+      <small>[${n}] ${T.icon} ${esc(it ? titleOf(it) : T.label)} · ${dayLabel(Date.parse(c.criado))}</small>
+      <q>${lk ? '🔒 desbloqueie para ver o trecho' : esc(c.trecho || '').slice(0, 400)}</q></button>`;
+  }).join('');
+  return `<div class="ai"><div class="lead">✨ Resposta da IA</div><div class="txt">${txt}</div>${srcs}
+    <p class="hint" style="margin:8px 0 0">Toque numa fonte para abrir o registro no trecho citado.</p></div>`;
+}
+function openCite(n) {
+  const c = ((ai.data || {}).citacoes || []).find((x) => String(x.n) === String(n)); if (!c) return;
+  if (!items.find((i) => i.id === c.item_id)) { toast('Esse registro ainda não chegou neste aparelho — sincronize'); return; }
+  openItem(c.item_id, { trecho: c.trecho });
+}
+
+/* ---------- atendimento confidencial (trava com Face ID) ---------- */
+// O conteúdo fica escondido em listas, busca e avisos até desbloquear; abre por 5 min e trava ao sair do app.
+let confUntil = 0;
+function isConf(it) { return !!it && it.type === 'atendimento'; }
+function confOpen() { return Date.now() < confUntil; }
+function lockConf() { if (confUntil) { confUntil = 0; if (appStarted) render(); } }
+async function unlockConf() {
+  if (confOpen()) return true;
+  let ok = false;
+  if (window.PublicKeyCredential && navigator.credentials && window.isSecureContext) {
+    try {
+      // pede o Face ID / digital da chave de acesso deste site (a mesma do "Entrar com Face ID")
+      await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, userVerification: 'required', timeout: 60000 } });
+      ok = true;
+    } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  if (!ok) ok = await unlockWithPassword();
+  if (ok) {
+    confUntil = Date.now() + 5 * 60e3;
+    clearTimeout(unlockConf.t); unlockConf.t = setTimeout(() => { confUntil = 0; render(); }, 5 * 60e3 + 200);
+    render();
+  }
+  return ok;
+}
+function unlockWithPassword() {
+  if (!sb || !session) { toast('Entre na sua conta para abrir atendimentos'); return Promise.resolve(false); }
+  return new Promise((res) => {
+    openSheet(`<h3>🔒 Atendimento confidencial</h3>
+      <p class="hint">Sem Face ID aqui (ou foi cancelado). Confirme com a senha da conta.</p>
+      <input type="password" id="cpw" autocomplete="current-password" placeholder="Senha" style="width:100%;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:16px">
+      <button class="big" id="cok">Desbloquear</button>`, (s) => {
+      onSheetClose = () => res(false);
+      const go = async () => {
+        const b = $('#cok', s); b.disabled = true;
+        const { error } = await sb.auth.signInWithPassword({ email: session.user.email, password: $('#cpw', s).value });
+        b.disabled = false;
+        if (error) { toast('Senha incorreta'); return; }
+        onSheetClose = null; res(true); // a próxima tela substitui esta
+      };
+      $('#cok', s).onclick = go;
+      $('#cpw', s).onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      setTimeout(() => $('#cpw', s).focus(), 250);
+    });
+  });
+}
 
 /* ---------- telas ---------- */
 function renderHoje() {
@@ -432,7 +587,8 @@ function search(q) {
   for (const it of items.filter(inArea)) {
     if (P.range && !((it.createdAt >= P.range[0] && it.createdAt < P.range[1]) || (it.due && it.due >= P.range[0] && it.due < P.range[1]))) continue;
     if (P.type && !P.terms.length && it.type !== P.type) continue;
-    const ti = norm(titleOf(it)), bo = norm(bodyOf(it)), tg = (it.tags || []).map(norm);
+    const lk = isConf(it) && !confOpen();
+    const ti = lk ? '' : norm(titleOf(it)), bo = lk ? '' : norm(bodyOf(it)), tg = (it.tags || []).map(norm);
     let score = 0, hits = 0;
     for (const t of P.terms) {
       let h = 0;
@@ -470,6 +626,7 @@ function highlight(text, terms) {
 
 function answerHTML(it, P) {
   const T = TYPES[it.type] || TYPES.nota;
+  if (isConf(it) && !confOpen()) return `<div class="answer" style="--c:${T.color}"><div class="lead">${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</div><div class="h">${CONF_TITLE}</div><button class="mini-btn" data-act="open" data-id="${it.id}">🔓 Desbloquear e abrir</button></div>`;
   const body = bodyOf(it) || '';
   let lines = body.split(/\n+|(?<=[.!?])\s+/).map((s) => s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
   if (lines.length > 8 && P.terms.length) {
@@ -506,6 +663,7 @@ function renderBuscar() {
   ${areaBar()}
   <div class="searchbox"><span class="mag">🔎</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="o que foi falado na reunião…" value="${esc(query)}"></div>
   ${tags.length ? `<div class="tagcloud">${tags.map(([t, n]) => `<button class="chip" data-act="ask" data-q="#${esc(t)}">#${esc(t)} <span style="color:var(--muted)">${n}</span></button>`).join('')}</div>` : ''}
+  <div id="aibox">${aiHTML()}</div>
   <div id="results">${buscarResults()}</div>`;
 }
 
@@ -530,13 +688,16 @@ function render() {
   document.querySelectorAll('nav.bottom button[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'buscar') {
     const q = $('#q');
-    q.addEventListener('input', () => { query = q.value; clearTimeout(render.t); render.t = setTimeout(() => { $('#results').innerHTML = buscarResults(); serverSearch(query); }, 150); });
+    q.addEventListener('input', () => { query = q.value; clearTimeout(render.t); render.t = setTimeout(() => { $('#results').innerHTML = buscarResults(); paintAI(); serverSearch(query); }, 150); });
+    // Enter numa pergunta chama a IA
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && session && parseQuery(q.value).isQuestion) { e.preventDefault(); q.blur(); askAI(q.value); } });
     if (query) serverSearch(query);
   }
 }
 
 /* ---------- folhas ---------- */
 function openSheet(html, onMount) {
+  if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); }
   $('#sheet').innerHTML = '<div class="sheetbar"><div class="grab"></div><button class="closebtn" id="sheetClose" aria-label="Fechar">✕ Fechar</button></div>' + html;
   $('#sheetClose').onclick = closeSheet;
   // o gesto/botão "voltar" do celular fecha a tela em vez de sair do app
@@ -548,6 +709,7 @@ function openSheet(html, onMount) {
 function closeSheet(fromPop) {
   if (fromPop !== true && history.state && history.state.sheet) { history.back(); return; }
   $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show');
+  if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); }
   if (checkinOpen) { dismissed.add(checkinOpen); checkinOpen = null; setTimeout(nextCheckin, 400); }
 }
 $('#scrim').onclick = closeSheet;
@@ -799,14 +961,17 @@ function ataText(d, { forShare = false } = {}) {
   const out = [];
   const tagArea = forShare ? '' : ' #' + d.area;
   out.push((d.titulo || 'Reunião ' + ddmm(d.inicio)) + tagArea);
-  out.push(`📅 ${new Date(d.inicio).toLocaleDateString('pt-BR')} · ${hhmm(d.inicio)}–${hhmm(d.fim || Date.now())}`);
+  const fim = d.transcricao ? (d.fim > d.inicio ? d.fim : null) : d.fim || Date.now();
+  out.push(`📅 ${new Date(d.inicio).toLocaleDateString('pt-BR')} · ${hhmm(d.inicio)}${fim ? '–' + hhmm(fim) : ''}`);
   if (d.presentes.trim()) out.push('Presentes: ' + d.presentes.trim());
+  if ((d.resumo || '').trim()) out.push('', 'Resumo:', d.resumo.trim());
   const block = (name, arr) => { if (arr.length) { out.push('', name + ':'); arr.forEach((l) => out.push('- ' + l)); } };
   block('Pauta', lines(d.pauta));
   block('Decisões', lines(d.decisoes));
   const tasks = d.tarefas.filter((t) => t.oque.trim());
   block('Tarefas', tasks.map((t) => `${t.quem.trim() || 'Eu'} — ${t.oque.trim()}${t.ate ? ' — até ' + t.ate.split('-').reverse().slice(0, 2).join('/') : ''}`));
   block('Pendências', lines(d.pendencias));
+  if (!forShare && (d.transcricao || '').trim()) out.push('', '— Transcrição' + (d.fonte ? ' (' + d.fonte + ')' : '') + ' —', d.transcricao.trim());
   return out.join('\n');
 }
 
@@ -824,10 +989,12 @@ function openMeeting(prefill) {
         <option value="registro" ${t.modo === 'registro' ? 'selected' : ''}>📝 Só registrar na ata</option>
       </select></div>`;
   openSheet(`<div class="mt">
-    <h3>👥 Reunião <span class="timer" id="tm">⏱ ${Math.round((Date.now() - d.inicio) / 60000)} min</span></h3>
+    <h3>👥 Reunião ${d.transcricao ? `<span class="timer">${ddmm(d.inicio)} ${hhmm(d.inicio)}</span>` : `<span class="timer" id="tm">⏱ ${Math.round((Date.now() - d.inicio) / 60000)} min</span>`}</h3>
     <div class="chips" id="areas">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === d.area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    ${d.transcricao ? `<div class="quote" style="font-style:normal"><small>📄 Transcrição anexada${d.fonte ? ' · ' + esc(d.fonte) : ''}</small>${d.transcricao.length.toLocaleString('pt-BR')} caracteres — vai junto na ata e entra na busca.</div>` : '<button class="big ghost" id="impTr" style="margin-top:4px">📄 Importar transcrição (Heelix, Whisper…)</button>'}
     <h4>Título</h4><input type="text" data-f="titulo" placeholder="Reunião Liderança ${ddmm(d.inicio)}" value="${esc(d.titulo)}">
     <h4>Presentes</h4><input type="text" data-f="presentes" placeholder="Nomes separados por vírgula" value="${esc(d.presentes)}">
+    ${d.resumo !== undefined && d.resumo !== '' ? `<h4>📋 Resumo</h4><textarea data-f="resumo">${esc(d.resumo)}</textarea>` : ''}
     <h4>Pauta</h4><textarea data-f="pauta" placeholder="Um item por linha — escreva antes da reunião">${esc(d.pauta)}</textarea>
     <h4>✅ Decisões</h4><textarea data-f="decisoes" placeholder="O que foi decidido (um por linha)">${esc(d.decisoes)}</textarea>
     <h4>📌 Tarefas</h4><div id="tasks">${d.tarefas.map(taskHTML).join('')}</div>
@@ -846,6 +1013,7 @@ function openMeeting(prefill) {
       saveDraft(d);
     };
     s.addEventListener('input', sync); s.addEventListener('change', sync);
+    const it0 = $('#impTr', s); if (it0) it0.onclick = () => { sync(); openTranscript(); };
     // quem preenchido com outro nome → sugere "cobrar"
     s.addEventListener('change', (e) => {
       if (e.target.dataset.f !== 'quem') return;
@@ -866,7 +1034,7 @@ function openMeeting(prefill) {
     $('#saveAta', s).onclick = async () => {
       sync();
       if (!d.titulo.trim()) d.titulo = 'Reunião ' + ddmm(d.inicio);
-      d.fim = Date.now();
+      if (!d.transcricao) d.fim = Date.now();
       const now = Date.now(), area = d.area;
       const ata = { id: uid(), type: 'reuniao', text: ataText(d), createdAt: d.inicio, updatedAt: now, due: null, status: null, notified: false, snoozes: 0 };
       ata.tags = tagsOf(ata.text);
@@ -891,9 +1059,117 @@ function openMeeting(prefill) {
   });
 }
 
+
+/* ---------- importar transcrição (Heelix, Whisper, Teams/Meet .vtt, .srt, .json, .txt) ---------- */
+function parseTranscript(raw, name = '') {
+  let txt = String(raw || '').replace(/^\uFEFF/, '');
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const join = (segs) => { // junta falas seguidas da mesma pessoa
+    const out = []; let last = null;
+    for (const { who, text } of segs) {
+      const t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
+      if (last && last.who === who) last.text += ' ' + t; else out.push((last = { who, text: t }));
+    }
+    return out.map((x) => (x.who ? x.who + ': ' : '') + x.text).join('\n');
+  };
+  if (ext === 'json' || /^\s*[\[{]/.test(txt)) {
+    try {
+      const j = JSON.parse(txt);
+      const arr = Array.isArray(j) ? j : j.segments || j.utterances || j.transcript?.segments || j.results || j.items || null;
+      if (Array.isArray(arr) && arr.length && typeof arr[0] === 'object')
+        return join(arr.map((x) => ({ who: x.speaker || x.speaker_label || x.speakerName || x.name || '', text: x.text || x.content || x.transcript || x.sentence || '' })));
+      if (typeof j.text === 'string') return j.text.trim();
+      if (typeof j.transcript === 'string') return j.transcript.trim();
+      const strs = []; (function walk(o) { if (typeof o === 'string') { if (o.length > 20) strs.push(o); } else if (o && typeof o === 'object') Object.values(o).forEach(walk); })(j);
+      return strs.join('\n');
+    } catch (e) { /* não era JSON: segue como texto */ }
+  }
+  const isCue = /-->/.test(txt);
+  if (isCue || ext === 'srt' || ext === 'vtt') {
+    const segs = [];
+    for (const block of txt.replace(/\r/g, '').split(/\n{2,}/)) {
+      const lines = block.split('\n').filter((l) => l.trim() && !/^WEBVTT|^NOTE\b|^STYLE\b|^\d+$/.test(l.trim()) && !/-->/.test(l));
+      if (!lines.length) continue;
+      let t = lines.join(' '), who = '';
+      const v = t.match(/<v\s+([^>]+)>/); if (v) who = v[1].trim();
+      t = t.replace(/<[^>]+>/g, '');
+      const sp = !who && t.match(/^\s*([\p{L}][\p{L} .'-]{0,40}):\s+(.*)$/u); if (sp) { who = sp[1].trim(); t = sp[2]; }
+      segs.push({ who, text: t });
+    }
+    return join(segs);
+  }
+  // texto simples (Heelix/Whisper .txt/.md): tira marcas de tempo [00:01:02] / (00:01) / 00:01:02 -
+  return txt.replace(/\r/g, '')
+    .replace(/^\s*[\[(]?\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?[\])]?\s*[-–—]?\s*/gm, '')
+    .replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function openTranscript() {
+  let raw = '', fonte = '', area = (loadDraft() || {}).area || defaultArea(), quando = Date.now();
+  openSheet(`<div class="mt">
+    <h3>📄 Transcrição → ata</h3>
+    <p class="hint">Arquivo do Heelix, Whisper, Teams/Meet (.txt, .md, .srt, .vtt, .json) — ou cole o texto. A IA monta resumo, decisões e tarefas com prazo; a transcrição completa fica guardada na ata.</p>
+    <label class="drop" id="drop">📂 Escolher arquivo<br><small style="font-weight:400">ou arraste aqui</small><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.json,text/*,application/json" class="hidden"></label>
+    <textarea id="trTxt" placeholder="…ou cole a transcrição aqui" style="min-height:140px"></textarea>
+    <h4>Quando foi a reunião?</h4><input type="datetime-local" id="trWhen" value="${toLocalInput(quando)}">
+    <h4>Título (opcional)</h4><input type="text" id="trTit" placeholder="A IA sugere se ficar vazio">
+    <div class="chips" id="areas" style="margin-top:8px">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    <button class="big" id="trIA">✨ Montar ata com IA</button>
+    <button class="big ghost" id="trRaw">Só anexar a transcrição (sem IA)</button>
+    <p class="hint" id="trInfo" style="text-align:center"></p></div>`, (s) => {
+    const ta = $('#trTxt', s), info = $('#trInfo', s), file = $('#trFile', s);
+    const load = async (f) => {
+      if (!f) return;
+      if (f.size > 8e6) { toast('Arquivo grande demais (máx. 8 MB)'); return; }
+      fonte = f.name; raw = parseTranscript(await f.text(), f.name); ta.value = raw;
+      if (f.lastModified) { quando = f.lastModified; $('#trWhen', s).value = toLocalInput(quando); }
+      info.textContent = `${f.name} · ${raw.length.toLocaleString('pt-BR')} caracteres`;
+    };
+    file.onchange = () => load(file.files[0]);
+    const drop = $('#drop', s);
+    drop.ondragover = (e) => { e.preventDefault(); drop.style.borderColor = 'var(--brand)'; };
+    drop.ondrop = (e) => { e.preventDefault(); load(e.dataTransfer.files[0]); };
+    ta.oninput = () => { raw = ta.value; if (!fonte) fonte = 'colado'; };
+    $('#areas', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#areas .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+    const base = () => {
+      const t = parseTranscript(ta.value, fonte); const w = $('#trWhen', s).value;
+      return { t, inicio: w ? new Date(w).getTime() : Date.now(), titulo: $('#trTit', s).value.trim() };
+    };
+    const abrir = (prefill) => {
+      const cur = loadDraft();
+      if (cur && (cur.titulo || cur.pauta || cur.decisoes) && !confirm('Já existe uma reunião em andamento. Substituir pelo rascunho da transcrição?')) return;
+      clearDraft(); openMeeting(prefill);
+    };
+    $('#trRaw', s).onclick = () => {
+      const { t, inicio, titulo } = base(); if (t.length < 20) { toast('Escolha o arquivo ou cole o texto'); return; }
+      abrir({ titulo, area, inicio, fim: inicio, transcricao: t, fonte, resumo: '', tarefas: [newTask()] });
+    };
+    $('#trIA', s).onclick = async () => {
+      const { t, inicio, titulo } = base(); if (t.length < 40) { toast('Escolha o arquivo ou cole o texto'); return; }
+      if (!session || !navigator.onLine) { toast('A IA precisa de internet e login — use “Só anexar”'); return; }
+      const b = $('#trIA', s); b.disabled = true; b.textContent = '✨ Lendo a reunião… (até 1 min)';
+      try {
+        const r = await callIA('ata', { transcricao: t, data: new Date(inicio).toISOString(), titulo });
+        const L = (a) => (a || []).join('\n');
+        abrir({
+          titulo: titulo || r.titulo || '', area, inicio, fim: inicio, transcricao: t, fonte,
+          presentes: (r.presentes || []).join(', '), resumo: r.resumo || '', pauta: L(r.pauta), decisoes: L(r.decisoes), pendencias: L(r.pendencias),
+          tarefas: (r.tarefas || []).length ? r.tarefas.map((x) => ({ oque: x.oque || '', quem: x.quem || '', ate: /^\d{4}-\d{2}-\d{2}$/.test(x.ate || '') ? x.ate : '',
+            modo: x.quem && !/^(eu|marcos|pr\.? marcos|pastor marcos)$/i.test(x.quem.trim()) ? 'cobrar' : 'minha' })) : [newTask()],
+        });
+        toast('Ata montada ✓ — confira e toque em “Salvar ata”');
+      } catch (e) {
+        b.disabled = false; b.textContent = '✨ Montar ata com IA';
+        toast(e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente' : e.message === 'cota' ? 'Limite do Gemini — tente em 1 min' : 'Não consegui: ' + e.message);
+      }
+    };
+  });
+}
+
 /* detalhe / edição */
-function openItem(id) {
+async function openItem(id, opts = {}) {
   const it = items.find((i) => i.id === id); if (!it) return;
+  if (isConf(it) && !(await unlockConf())) return;
   let sel = it.type;
   const isPend = it.due && it.status === 'pendente';
   openSheet(`
@@ -913,6 +1189,17 @@ function openItem(id) {
       <button class="big ghost" data-cal="outlook" style="font-size:14px;padding:12px 4px">Outlook/Teams</button>
       <button class="big ghost" id="ics" style="font-size:14px;padding:12px 4px">Arquivo .ics</button></div>` : ''}
     <button class="big danger" id="del">Excluir</button>`, (s) => {
+    if (opts.trecho) {
+      const ta = $('#txt', s), pos = findQuote(it.text, opts.trecho);
+      const box = document.createElement('div'); box.className = 'quote';
+      box.innerHTML = `<small>📌 Trecho citado</small>${esc(pos ? it.text.slice(pos[0], pos[1]) : opts.trecho)}`;
+      ta.before(box);
+      if (pos) setTimeout(() => {
+        try { ta.setSelectionRange(pos[0], pos[1]); } catch (e) {}
+        const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+        ta.scrollTop = Math.max(0, (it.text.slice(0, pos[0]).split('\n').length - 2) * lh);
+      }, 300);
+    }
     s.querySelectorAll('[data-cal]').forEach((b) => (b.onclick = () => window.open(calLink(b.dataset.cal, it), '_blank')));
     $('#types', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; sel = b.dataset.k; s.querySelectorAll('#types .chip').forEach((c) => c.classList.toggle('on', c === b)); };
     $('#save', s).onclick = async () => {
@@ -997,7 +1284,7 @@ function notifOpts(it) {
 }
 async function showNotif(it, extra = {}) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
-  const title = '⏰ ' + titleOf(it).slice(0, 80);
+  const title = '⏰ ' + (isConf(it) ? CONF_TITLE : titleOf(it)).slice(0, 80);
   const reg = await swReg();
   try {
     if (reg) await reg.showNotification(title, { ...notifOpts(it), ...extra });
@@ -1083,7 +1370,7 @@ async function askPersist() { try { if (navigator.storage && navigator.storage.p
 
 async function loadPrefs() {
   if (!sb || !session) return {};
-  try { const { data } = await sb.from('prefs').select('manha,noite,semana').maybeSingle(); return data || {}; } catch (e) { return {}; }
+  try { const { data } = await sb.from('prefs').select('manha,noite,semana,ia_conf').maybeSingle(); if (data) localStorage.setItem('sc-ia-conf', data.ia_conf ? '1' : '0'); return data || {}; } catch (e) { return {}; }
 }
 async function openSettings() {
   const prefs = await loadPrefs();
@@ -1116,6 +1403,10 @@ async function openSettings() {
       <div class="chips" id="calArea" style="margin-top:8px">${Object.entries(AREAS).map(([k, a], j) => `<button class="chip ${j === 0 ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
       <div class="colors" id="calCor">${['#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#64748b'].map((c, j) => `<button class="${j === 0 ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}</div>
       <button class="big" id="calAdd">Conectar agenda</button></div>
+    <br><b>🧠 Busca inteligente (IA)</b> <span class="status" id="iaStatus">…</span>
+    <p>Pergunte do seu jeito, em português, inglês ou espanhol — a IA responde e mostra de qual anotação tirou cada parte. Usa o Gemini (Google).</p>
+    <div id="iaBox"><p class="hint">Verificando…</p></div>
+    <label class="toggle"><input type="checkbox" id="iaConf" ${prefs.ia_conf ? 'checked' : ''}><span>🔒 Incluir atendimentos confidenciais<small>Desligado: atendimentos não vão para o Google e ficam fora das respostas da IA (a busca normal continua achando).</small></span></label>
     <br><b>🔐 Entrar com Face ID</b>
     <p>Crie uma chave de acesso neste aparelho. Na próxima vez, entre só com o rosto ou a digital — a senha continua valendo.</p>
     <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '✅ Face ID ativo — criar de novo' : '🔐 Ativar Face ID neste aparelho'}</button>` : ''}
@@ -1180,6 +1471,40 @@ async function openSettings() {
         $('#calNome', s).value = ''; $('#calUrl', s).value = ''; renderCals();
       };
     }
+    // IA
+    const iaBox = $('#iaBox', s), iaSt = $('#iaStatus', s);
+    const iaRefresh = async () => {
+      if (!iaBox) return;
+      try {
+        const st = await callIA('status');
+        if (!st.chave) {
+          iaSt.className = 'status warn'; iaSt.textContent = 'desligada';
+          iaBox.innerHTML = `<details class="help" open><summary>Como ligar (5 min, grátis)</summary><ol>
+            <li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com sua conta Google → <b>Create API key</b> → copie</li>
+            <li>No Supabase (projeto segundo-cerebro) → <b>Edge Functions → Secrets</b> → <b>Add new secret</b></li>
+            <li>Nome: <b>GEMINI_API_KEY</b> · Valor: a chave copiada → Save</li>
+            <li>Volte aqui e toque em “Verificar de novo”</li></ol>
+            <p style="margin:4px 0">No plano grátis o Google pode usar os textos para melhorar os produtos dele. Com cobrança ativada no AI Studio (centavos/mês no seu volume), não usa.</p></details>
+            <button class="big ghost" id="iaAgain">🔄 Verificar de novo</button>`;
+          $('#iaAgain', s).onclick = iaRefresh;
+          return;
+        }
+        const pct = st.total ? Math.round((st.indexados / st.total) * 100) : 100;
+        iaSt.className = 'status ' + (pct >= 100 ? 'ok' : 'warn'); iaSt.textContent = pct >= 100 ? 'pronta' : `preparando ${pct}%`;
+        iaBox.innerHTML = `<p>${st.indexados} de ${st.total} registros prontos para a IA.${idxRun ? ' Preparando o resto…' : ''}</p>
+          ${pct < 100 ? '<button class="big ghost" id="iaIdx">⚡ Preparar agora</button>' : ''}`;
+        const b = $('#iaIdx', s);
+        if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Preparando…'; await indexNow(); iaRefresh(); };
+      } catch (e) { iaSt.className = 'status warn'; iaSt.textContent = 'sem conexão'; iaBox.innerHTML = `<p class="hint">Não consegui falar com a IA (${esc(e.message)}).</p>`; }
+    };
+    iaRefresh();
+    const ic = $('#iaConf', s);
+    if (ic) ic.onchange = async () => {
+      if (ic.checked && !confirm('Os atendimentos confidenciais vão ser enviados ao Gemini (Google) para entrar nas respostas da IA. Continuar?')) { ic.checked = false; return; }
+      const { error } = await sb.from('prefs').upsert({ ia_conf: ic.checked }, { onConflict: 'user_id' });
+      if (error) { ic.checked = !ic.checked; toast('Não consegui salvar'); return; }
+      localStorage.setItem('sc-ia-conf', ic.checked ? '1' : '0'); toast(ic.checked ? 'Atendimentos entram na IA' : 'Atendimentos fora da IA'); indexNow().then(iaRefresh);
+    };
     // Face ID (chave de acesso)
     const pk = $('#pkAdd', s);
     if (pk) pk.onclick = async () => {
@@ -1226,6 +1551,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'review') openReview();
   else if (a === 'ev') { const e = agendaShown[+t.dataset.k]; if (e) openEvent(e); }
   else if (a === 'ask') { query = t.dataset.q; tab = 'buscar'; render(); }
+  else if (a === 'ai') askAI(query);
+  else if (a === 'cite') openCite(t.dataset.n);
+  else if (a === 'transcricao') openTranscript();
   else if (a === 'toggle') {
     const it = items.find((i) => i.id === id); if (!it) return;
     if (it.status === 'feito') { it.status = 'pendente'; it.doneAt = null; it.updatedAt = Date.now(); dbPut(it).then(refresh); }
@@ -1238,7 +1566,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
   if (appStarted && e.key.toLowerCase() === 'n' && !/input|textarea/i.test(document.activeElement.tagName) && !$('#sheet').classList.contains('show')) { e.preventDefault(); openCapture(); }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && appStarted) { refresh().then(checkDue); sync(); loadAgenda(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lockConf(); if (document.visibilityState === 'visible' && appStarted) { refresh().then(checkDue); sync(); loadAgenda(); } });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1296,7 +1624,7 @@ async function sync(manual) {
       if (data.length < 500) break;
     }
     lastSyncAt = Date.now(); setSync('ok');
-    if (changed || dirty.length) { items = await dbAll(); if (!$('#sheet').classList.contains('show')) render(); updateBadge(); }
+    if (changed || dirty.length) { indexSoon(); items = await dbAll(); if (!$('#sheet').classList.contains('show')) render(); updateBadge(); }
     if (manual) toast('Sincronizado ✓');
   } catch (e) {
     console.warn('sync', e); setSync('err');
@@ -1422,7 +1750,7 @@ async function startApp() {
   checkDue();
   setInterval(() => { checkDue(); if (tab === 'hoje' && !$('#sheet').classList.contains('show')) render(); }, 30000);
   if (sb) {
-    sync(); subscribePush(); setInterval(() => sync(), 60000);
+    sync(); subscribePush(); setInterval(() => sync(), 60000); indexSoon(20000);
     const cached = await metaGet('agenda'); if (cached && cached.events) { agenda = cached; render(); }
     loadAgenda(); setInterval(() => loadAgenda(), 15 * 60e3);
   }

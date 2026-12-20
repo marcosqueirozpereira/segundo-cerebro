@@ -10,6 +10,9 @@ App pessoal para anotar rápido (reuniões, insights, ideias, notas, tarefas), a
 - **Busca:** local (instantânea) + busca de texto do Postgres em português, sem acentos e com radicais (`supabase-schema.sql`, função `search_items`).
 - **Avisos com o app fechado:** `pg_cron` roda a cada minuto (`supabase-cron.sql`); se houver lembrete vencido, chama a Edge Function `lembretes` (`supabase-funcao-lembretes.ts`), que envia Web Push. As chaves VAPID são geradas pela própria função e guardadas na tabela `app_config` (sem acesso pela API).
 
+- **IA (Gemini):** busca por sentido em PT/EN/ES com pgvector (`supabase-ia.sql`) e respostas que citam o trecho de origem; monta ata a partir de transcrição (Heelix, Whisper, Teams/Meet: .txt .md .srt .vtt .json). Edge Function `cerebro-ia` (`supabase-funcao-cerebro-ia.ts`, Verify JWT desligado) com o segredo `GEMINI_API_KEY`.
+- **Atendimento confidencial:** tipo 🔒 que esconde o conteúdo em listas, busca e avisos até desbloquear com Face ID (ou senha); trava sozinho em 5 min e ao sair do app. Fica fora da IA, a não ser que seja ligado em Ajustes.
+
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
@@ -17,7 +20,7 @@ App pessoal para anotar rápido (reuniões, insights, ideias, notas, tarefas), a
 | `sw.js` | offline, push, botões "Feito/+1h" da notificação |
 | `config.js` | URL do Supabase + chave publishable (pública por design) |
 | `supabase.js` | supabase-js 2 (cópia local, para funcionar offline) |
-| `supabase-*.sql`, `supabase-funcao-lembretes.ts` | backend (já aplicado no projeto `segundo-cerebro`) |
+| `supabase-*.sql`, `supabase-funcao-lembretes.ts`, `supabase-funcao-cerebro-ia.ts` | backend (já aplicado no projeto `segundo-cerebro`) |
 
 ## Instalar
 - **iPhone:** abra no Safari → Compartilhar → *Adicionar à Tela de Início* → abra pelo ícone → Ajustes → **Ativar avisos**.
