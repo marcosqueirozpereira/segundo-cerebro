@@ -127,7 +127,7 @@ mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;bo
 .examples button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);margin-top:8px;font-size:15px;color:var(--muted)}
 
 .toast{position:fixed;left:50%;bottom:calc(112px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:#16162a;color:#fff;padding:12px 16px;border-radius:14px;z-index:60;transition:.2s;display:flex;gap:14px;align-items:center;max-width:92vw;font-weight:600}
-.toast.show{opacity:1;transform:translateX(-50%)}
+.toast{pointer-events:none}.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
 .toast button{color:#c4b5fd;font-weight:800}
 .settings p{color:var(--muted);font-size:14px;margin:6px 2px 10px}
 .status{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg)}
@@ -1194,6 +1194,7 @@ async function openItem(id, opts = {}) {
       <button class="a-snz" data-r="adiar"><span class="e">⏳</span>Adiar</button>
       <button class="a-no" data-r="naofiz"><span class="e">✖</span>Não fiz</button></div>` : ''}
     <button class="big" id="save">Salvar</button>
+    <button class="big ghost" id="fin" style="margin-top:10px">💸 Lançar no Finanças<span id="finV">${valorDe(it) ? ' · ' + fmtBRL(valorDe(it)) : ''}</span></button>
     ${it.due ? `<p class="hint" style="margin:12px 2px 0">Mandar para a agenda:</p>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
       <button class="big ghost" data-cal="google" style="font-size:14px;padding:12px 4px">Google</button>
@@ -1230,10 +1231,60 @@ async function openItem(id, opts = {}) {
       toast('Excluído', 'Desfazer', async () => { await dbPut({ ...copy, deleted: false }); refresh(); });
     };
     const ics = $('#ics', s); if (ics) ics.onclick = () => downloadICS(it);
+    $('#fin', s).onclick = () => lancarFin(it, $('#txt', s).value);
+    $('#txt', s).addEventListener('input', () => { const v = valorDe(it, $('#txt', s).value); $('#finV', s).textContent = v ? ' · ' + fmtBRL(v) : ''; });
     s.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => {
       if (b.dataset.r === 'adiar') return openSnooze(it);
       respond(it, b.dataset.r);
     }));
+  });
+}
+
+/* ---------- ponte com o app de finanças (nível 1: só link) ----------
+   Monta o endereço do Minhas Finanças com o formulário pré-preenchido.
+   Nada é gravado entre os projetos: o lançamento só existe quando você toca em Salvar lá. */
+const FIN_URL = 'https://marcosqueirozpereira.github.io/minhas-financas/';
+function numBR(t) {
+  t = String(t || '').replace(/\s/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const v = parseFloat(t); return v > 0 ? Math.round(v * 100) / 100 : null;
+}
+const VAL_RE = /R\$\s*(\d[\d.]*(?:,\d{1,2})?)|(\d[\d.]*(?:,\d{1,2})?)\s*(?:reais|real)\b/i;
+function valorDe(it, text) {
+  const m = it && it.meta && +it.meta.valor;
+  if (m > 0) return Math.round(m * 100) / 100;
+  const r = String(text ?? (it && it.text) ?? '').match(VAL_RE);
+  return r ? numBR(r[1] || r[2]) : null;
+}
+const fmtBRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function finLink(it, text) {
+  text = String(text ?? it.text ?? '');
+  const v = valorDe(it, text), meta = (it && it.meta) || {};
+  const desc = (text.split('\n').find((l) => l.trim()) || '').replace(VAL_RE, '').replace(/#[\p{L}\d_-]+/gu, '').replace(/\s*[-–:·,]\s*$/, '').replace(/\s{2,}/g, ' ').trim().slice(0, 80);
+  const d = new Date(), hoje = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const q = new URLSearchParams({ novo: '1', desc, data: meta.data || hoje });
+  if (v) q.set('valor', String(v).replace('.', ','));
+  if (meta.cat) q.set('cat', meta.cat);
+  if (meta.tipo === 'receita' || /\breceb/i.test(text)) q.set('tipo', 'receita');
+  return FIN_URL + '?' + q.toString();
+}
+function lancarFin(it, text) { window.open(finLink(it, text), '_blank', 'noopener'); }
+function ofertaFin(it, prev) {
+  const v = valorDe(it);
+  $('#toast').classList.remove('show'); // o "Desfazer" fica dentro da folha, para não cobrir os botões
+  openSheet(`<div class="checkin">
+    <div class="bell">💸</div>
+    <div class="q">Lançar no Finanças?</div>
+    <div class="what">${esc(titleOf(it))}<br><small>${fmtBRL(v)}</small></div>
+    <button class="big" id="finGo" style="margin-top:14px">💸 Lançar no Finanças</button>
+    <button class="big ghost" id="finNo" style="margin-top:10px">Agora não</button>
+    ${prev ? '<button class="big ghost" id="finUndo" style="margin-top:10px;font-size:14px">↩️ Desfazer o “Feito”</button>' : ''}
+    <p class="hint" style="margin-top:10px">Abre o formulário já preenchido. Você confere e salva lá.</p></div>`, (s) => {
+    onSheetClose = () => setTimeout(nextCheckin, 600);
+    $('#finGo', s).onclick = () => { lancarFin(it); closeSheet(); };
+    $('#finNo', s).onclick = closeSheet;
+    const u = $('#finUndo', s); if (u) u.onclick = async () => { closeSheet(); await dbPut(prev); refresh(); toast('Desfeito'); };
   });
 }
 
@@ -1284,7 +1335,8 @@ async function respond(it, r, when) {
   closeSheet(); await refresh();
   const msg = r === 'feito' ? 'Boa! ✅ Feito' : r === 'naofiz' ? 'Tudo bem. Ficou em “Não fiz” para reagendar.' : `Adiado para ${whenLabel(when)}`;
   toast(msg, 'Desfazer', async () => { await dbPut(prev); refresh(); });
-  setTimeout(nextCheckin, 600);
+  if (r === 'feito' && it.type !== 'compromisso' && valorDe(it)) setTimeout(() => ofertaFin(it, prev), 600);
+  else setTimeout(nextCheckin, 600);
 }
 
 /* ---------- lembretes e notificações ---------- */
