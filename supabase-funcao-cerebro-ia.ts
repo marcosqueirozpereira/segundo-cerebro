@@ -1,5 +1,6 @@
 // Segundo Cérebro — função "cerebro-ia" (Gemini)
 // Sempre com login (Bearer do usuário). Ações (POST JSON):
+//   {acao:'mensagem', pessoa_id, tom, extra} → {mensagem, usou}  (aniversário; você revisa e envia)
 //   {acao:'status'}              → {chave, total, indexados}
 //   {acao:'indexar'}             → indexa o que mudou; {feitos, restantes}
 //   {acao:'perguntar', pergunta} → {resposta, achou, citacoes:[{n,item_id,trecho,...}]}
@@ -77,7 +78,7 @@ async function gerar(system: string, user: string, schema: unknown) {
 }
 
 /* ---------- trechos ---------- */
-const TIPOS: Record<string, string> = { reuniao: 'Reunião', insight: 'Insight', ideia: 'Ideia', nota: 'Nota', tarefa: 'Tarefa', compromisso: 'Compromisso', atendimento: 'Atendimento' };
+const TIPOS: Record<string, string> = { reuniao: 'Reunião', insight: 'Insight', ideia: 'Ideia', nota: 'Nota', tarefa: 'Tarefa', compromisso: 'Compromisso', atendimento: 'Atendimento', pessoa: 'Pessoa' };
 const dataBR = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ });
 
 // quebra o texto em pedaços de ~1200 caracteres, respeitando linhas/parágrafos, com um pouco de sobreposição
@@ -221,6 +222,53 @@ A reunião foi em ${quando}.${tituloDado ? ` Título sugerido: ${tituloDado}.` :
   return await gerar(sys, `TRANSCRIÇÃO:\n\n${t}`, SCHEMA_ATA);
 }
 
+/* ---------- mensagem de aniversário ---------- */
+const SCHEMA_MSG = {
+  type: 'OBJECT',
+  properties: {
+    mensagem: { type: 'STRING', description: 'a mensagem pronta para o WhatsApp' },
+    usou: { type: 'STRING', description: 'em poucas palavras, quais detalhes pessoais você usou (ou vazio)' },
+  },
+  required: ['mensagem', 'usou'],
+};
+const TOM: Record<string, string> = {
+  carinhosa: 'calorosa e afetuosa, de amigo próximo; 3 a 5 frases; pode ter 1 ou 2 emojis',
+  pastoral: 'de pastor para alguém da igreja: carinho, gratidão a Deus pela vida da pessoa e uma bênção; 3 a 5 frases; 1 emoji no máximo',
+  curta: 'curta e simpática, 1 ou 2 frases; 1 emoji',
+  formal: 'cordial e profissional, para colega ou cliente; 2 ou 3 frases; sem emojis ou 1 discreto',
+};
+async function mensagem(user: string, incl: boolean, pessoaId: string, tom: string, extra: string) {
+  const { data: p, error } = await sb.from('items').select('id,text,meta').eq('id', String(pessoaId || '')).eq('user_id', user).eq('type', 'pessoa').maybeSingle();
+  if (error) throw error;
+  if (!p) throw new Error('pessoa não encontrada (sincronize e tente de novo)');
+  const m = (p.meta || {}) as { nome?: string; rel?: string; niver?: string; notas?: string };
+  const nome = String(m.nome || p.text.split('\n')[0]).replace(/#[\p{L}\p{N}_-]+/gu, '').trim();
+  // anotações recentes que citam a pessoa (atendimentos só se liberados em Ajustes)
+  const nomes = nome.split(/\s+/).filter((w) => w.length > 2);
+  const chave = nomes.slice(0, 2).join(' ') || nome;
+  let q = sb.from('items').select('type,text,created_at').eq('user_id', user).eq('deleted', false).neq('type', 'pessoa')
+    .ilike('text', `%${chave.replace(/[%_]/g, '')}%`).order('created_at', { ascending: false }).limit(6);
+  if (!incl) q = q.neq('type', 'atendimento');
+  const { data: rel } = await q;
+  const anot = (rel || []).map((r: { type: string; text: string; created_at: string }) =>
+    `- ${TIPOS[r.type] || 'Nota'} de ${dataBR(r.created_at)}: ${r.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n');
+  const mm = String(m.niver || '').match(/^(\d{4})-/);
+  const anoSP = Number(new Date().toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 4));
+  const idade = mm ? anoSP - Number(mm[1]) : null;
+  const sys = `Você escreve, pelo Marcos, uma mensagem de aniversário para mandar no WhatsApp. Marcos é pastor na Igreja Batista Memorial de Belém (IBMB), em Recife, e trabalha com TI.
+Regras:
+- Português do Brasil, em 1ª pessoa, como o próprio Marcos escreveria. Comece com o primeiro nome da pessoa (ou apelido, se houver nos detalhes).
+- Tom: ${TOM[tom] || TOM.carinhosa}.
+- Use no máximo 1 ou 2 detalhes pessoais dos dados abaixo, só se combinarem com aniversário (família, conquista recente, algo que ela gosta). Nunca invente fatos. Nunca mencione doença, luto, problemas, pedidos de oração sigilosos ou assuntos de atendimento pastoral.
+- Não transcreva versículos bíblicos. Se o tom for pastoral, pode citar só a referência (ex.: Nm 6.24-26) junto de uma bênção escrita com suas palavras.
+- Não cite a idade, a não ser que seja um marco redondo (18, 30, 40, 50…) e o tom não seja formal.
+- Sem hashtags, sem assinatura, sem aspas.`;
+  const dados = `PESSOA: ${nome}
+${m.rel ? 'Quem é: ' + m.rel + '\n' : ''}${idade ? 'Faz ' + idade + ' anos.\n' : ''}${m.notas ? 'Detalhes do convívio:\n' + String(m.notas).slice(0, 2000) + '\n' : ''}${anot ? '\nAnotações recentes que citam a pessoa:\n' + anot + '\n' : ''}${extra ? '\nPEDIDO DO MARCOS PARA ESTA MENSAGEM: ' + String(extra).slice(0, 300) + '\n' : ''}`;
+  const r = await gerar(sys, dados, SCHEMA_MSG);
+  return { mensagem: String(r.mensagem || '').trim(), usou: String(r.usou || '').trim() };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
@@ -241,6 +289,7 @@ Deno.serve(async (req) => {
     if (!KEY) return json({ error: 'sem_chave' }, 400);
     if (body.acao === 'indexar') return json(await indexar(user, incl));
     if (body.acao === 'perguntar') return json(await perguntar(user, body.pergunta));
+    if (body.acao === 'mensagem') return json(await mensagem(user, incl, body.pessoa_id, body.tom, body.extra));
     if (body.acao === 'ata') return json(await ata(body.transcricao, body.data, body.titulo));
     return json({ error: 'ação desconhecida' }, 400);
   } catch (e) {

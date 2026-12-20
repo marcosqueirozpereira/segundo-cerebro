@@ -177,6 +177,7 @@ details.help ol{padding-left:18px;margin:8px 0}
 .quote{background:#ede9fe;color:#3b0764;border-radius:12px;padding:10px 12px;margin:8px 0;font-style:italic;line-height:1.4}
 .quote small{display:block;font-style:normal;font-weight:800;font-size:12px;margin-bottom:2px}
 .drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;color:var(--muted);margin:8px 0}
+.pform label{display:block;font-weight:700;font-size:14px;margin-bottom:10px}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:4px;font-weight:400;font-size:16px}.pform .chips{margin-bottom:10px}.vlist{max-height:46vh;overflow:auto;margin:10px 0}
 .meetcard b{display:block}.meetcard span{color:var(--muted);font-size:14px}
 .mt h4{margin:16px 2px 6px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .mt input[type=text],.mt input[type=date],.mt textarea,.mt select{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px}
@@ -204,6 +205,7 @@ details.help ol{padding-left:18px;margin:8px 0}
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script src="parsewhen.js"></script>
+<script src="pessoas.js"></script>
 
 <nav class="bottom" aria-label="Navegação">
   <button data-tab="hoje" class="on"><span class="i">☀️</span>Hoje</button>
@@ -233,6 +235,7 @@ const TYPES = {
   tarefa:  { label: 'Tarefa',  icon: '✅', color: '#22c55e' },
   compromisso: { label: 'Compromisso', icon: '📅', color: '#0ea5e9' },
   atendimento: { label: 'Atendimento', icon: '🔒', color: '#be185d' },
+  pessoa: { label: 'Pessoa', icon: '🧑', color: '#f97316' },
 };
 const DAY = 86400000;
 
@@ -353,6 +356,7 @@ function toast(msg, btnLabel, onBtn) {
 
 /* ---------- partes de UI ---------- */
 function rowHTML(it, opts = {}) {
+  if (it.type === 'pessoa') return personRowHTML(it);
   const T = TYPES[it.type] || TYPES.nota;
   const isEv = it.type === 'compromisso';
   const late = !isEv && it.due && it.status === 'pendente' && it.due < Date.now();
@@ -522,7 +526,7 @@ function renderHoje() {
   const soon = pend.filter((i) => i.due >= t1 && i.due < t1 + 6 * DAY);
   const missed = vis().filter((i) => i.status === 'naofiz').sort((a, b) => b.due - a.due);
   const doneToday = vis().filter((i) => i.status === 'feito' && i.doneAt >= t0);
-  const captured = vis().filter((i) => !i.due && i.createdAt >= t0).sort((a, b) => b.createdAt - a.createdAt);
+  const captured = vis().filter((i) => !i.due && i.type !== 'pessoa' && i.createdAt >= t0).sort((a, b) => b.createdAt - a.createdAt);
   const ag = agendaDia(t0);
   const nextEv = ag.find((e) => !e.diaTodo && e.fim > now);
   const next = today[0];
@@ -544,6 +548,7 @@ function renderHoje() {
   ${areaBar()}
   <div class="pills">${pill(late.length, 'atrasado', 'red')}${pill(today.length, 'hoje', 'amber')}${pill(soon.length, 'próx. 7 dias', 'brand')}</div>
   ${hero}
+  ${niverSection()}
   ${meetingCard()}
   ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
@@ -559,7 +564,8 @@ const STOP = new Set(('o a os as um uma de do da dos das no na nos nas em que fo
   'sobre qual quais quando onde quem como e ou pra para por com me mim eu se isso essa esse aquela aquele ' +
   'tem teve ter ha mostra mostre lembra lembrar achar busca buscar procura procurar ver anotei anotado tinha era sao').split(' '));
 const TYPE_WORDS = { reuniao: 'reuniao', reunioes: 'reuniao', call: 'reuniao', meeting: 'reuniao', ideia: 'ideia', ideias: 'ideia',
-  insight: 'insight', insights: 'insight', nota: 'nota', notas: 'nota', tarefa: 'tarefa', tarefas: 'tarefa', lembrete: 'tarefa', lembretes: 'tarefa' };
+  insight: 'insight', insights: 'insight', nota: 'nota', notas: 'nota', tarefa: 'tarefa', tarefas: 'tarefa', lembrete: 'tarefa', lembretes: 'tarefa',
+  pessoa: 'pessoa', pessoas: 'pessoa', aniversario: 'pessoa', aniversarios: 'pessoa', niver: 'pessoa' };
 
 function parseQuery(q) {
   let n = norm(q).replace(/[?!.,;:"'()]/g, ' ');
@@ -669,12 +675,13 @@ function renderBuscar() {
 
 function renderTudo() {
   const base = vis();
-  const filt = tudoFilter === 'todos' ? base : base.filter((i) => i.type === tudoFilter);
+  const filt = tudoFilter === 'todos' ? base.filter((i) => i.type !== 'pessoa') : base.filter((i) => i.type === tudoFilter);
   const sorted = [...filt].sort((a, b) => b.createdAt - a.createdAt);
   const groups = {};
   sorted.forEach((i) => { const k = sod(i.createdAt); (groups[k] = groups[k] || []).push(i); });
   const chips = [['todos', { label: 'Tudo', icon: '🗂️', color: '#4f46e5' }], ...Object.entries(TYPES)]
     .map(([k, T]) => `<button class="chip ${tudoFilter === k ? 'on' : ''}" style="--c:${T.color}" data-act="filter" data-k="${k}">${T.icon} ${T.label}</button>`).join('');
+  if (tudoFilter === 'pessoa') return renderPessoas(chips);
   return `
   <header class="top"><h1>Tudo<small>${base.length} registro${base.length === 1 ? '' : 's'}</small></h1></header>
   ${areaBar()}
@@ -686,6 +693,7 @@ function render() {
   const el = $('#app');
   el.innerHTML = tab === 'hoje' ? renderHoje() : tab === 'buscar' ? renderBuscar() : renderTudo();
   document.querySelectorAll('nav.bottom button[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'tudo' && tudoFilter === 'pessoa') mountPessoas();
   if (tab === 'buscar') {
     const q = $('#q');
     q.addEventListener('input', () => { query = q.value; clearTimeout(render.t); render.t = setTimeout(() => { $('#results').innerHTML = buscarResults(); paintAI(); serverSearch(query); }, 150); });
@@ -727,6 +735,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function openCapture(type = 'nota') {
   let sel = TYPES[type] ? type : 'nota';
   if (sel === 'reuniao') return openMeeting();
+  if (sel === 'pessoa') return openPerson(null);
   let due = null, area = defaultArea();
   const qt = quickTimes();
   const recentTags = (() => { const c = {}; items.slice(-80).forEach((i) => (i.tags || []).forEach((t) => (c[t] = (c[t] || 0) + 1))); return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, 8); })();
@@ -766,6 +775,7 @@ function openCapture(type = 'nota') {
     setKind();
     $('#types', s).onclick = (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
+      if (b.dataset.k === 'pessoa') { const t = txt.value.trim().split('\n')[0].replace(/#[\p{L}\p{N}_-]+/gu, '').trim(); closeSheet(); setTimeout(() => openPerson(null, { nome: t }), 250); return; }
       if (b.dataset.k === 'reuniao') { const t = txt.value.trim(); closeSheet(); setTimeout(() => openMeeting(t ? { titulo: t.split('\n')[0], area } : null), 250); return; }
       sel = b.dataset.k; s.querySelectorAll('#types .chip').forEach((c) => c.classList.toggle('on', c === b));
       if ((sel === 'tarefa' || sel === 'compromisso') && !rem.checked) { if (window.parseWhen && window.parseWhen(txt.value)) { txt.dispatchEvent(new Event('input')); } else { setRem(true); setDue(qt[0][1]); } }
@@ -1169,6 +1179,7 @@ function openTranscript() {
 /* detalhe / edição */
 async function openItem(id, opts = {}) {
   const it = items.find((i) => i.id === id); if (!it) return;
+  if (it.type === 'pessoa') return openPerson(id);
   if (isConf(it) && !(await unlockConf())) return;
   let sel = it.type;
   const isPend = it.due && it.status === 'pendente';
@@ -1370,7 +1381,7 @@ async function askPersist() { try { if (navigator.storage && navigator.storage.p
 
 async function loadPrefs() {
   if (!sb || !session) return {};
-  try { const { data } = await sb.from('prefs').select('manha,noite,semana,ia_conf').maybeSingle(); if (data) localStorage.setItem('sc-ia-conf', data.ia_conf ? '1' : '0'); return data || {}; } catch (e) { return {}; }
+  try { const { data } = await sb.from('prefs').select('manha,noite,semana,niver,ia_conf').maybeSingle(); if (data) localStorage.setItem('sc-ia-conf', data.ia_conf ? '1' : '0'); return data || {}; } catch (e) { return {}; }
 }
 async function openSettings() {
   const prefs = await loadPrefs();
@@ -1387,6 +1398,7 @@ async function openSettings() {
     <label class="toggle"><input type="checkbox" data-pref="manha" ${prefs.manha !== false ? 'checked' : ''}><span>☀️ Resumo da manhã<small>todo dia às 8h</small></span></label>
     <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span>🌙 Fechamento do dia<small>21h30 — o que ficou, com “passar para amanhã”</small></span></label>
     <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="niver" ${prefs.niver !== false ? 'checked' : ''}><span>🎂 Aniversários<small>8h no dia, com a mensagem pronta; véspera no fechamento das 21h30</small></span></label>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button class="big ghost" data-test="manha" style="font-size:14px;padding:12px 4px">Testar ☀️</button><button class="big ghost" data-test="noite" style="font-size:14px;padding:12px 4px">Testar 🌙</button><button class="big ghost" data-test="semana" style="font-size:14px;padding:12px 4px">Testar 📅</button></div>
     <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>` : ''}
     ${session ? `<br><b>📅 Agendas conectadas</b>
@@ -1554,6 +1566,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'ai') askAI(query);
   else if (a === 'cite') openCite(t.dataset.n);
   else if (a === 'transcricao') openTranscript();
+  else if (a === 'pessoa') openPerson(id);
+  else if (a === 'niver') openBdayMsg(id);
+  else if (a === 'novapessoa') openPerson(null);
+  else if (a === 'vcf') { const f = $('#vcfFile'); if (f) f.click(); }
   else if (a === 'toggle') {
     const it = items.find((i) => i.id === id); if (!it) return;
     if (it.status === 'feito') { it.status = 'pendente'; it.doneAt = null; it.updatedAt = Date.now(); dbPut(it).then(refresh); }
@@ -1574,6 +1590,7 @@ if ('serviceWorker' in navigator) {
     if (e.data?.type === 'refresh') { refresh(); scheduleSync(300); }
     if (e.data?.type === 'mover') { await refresh(); moveToTomorrow(e.data.ids || []); }
     if (e.data?.type === 'revisao') { await refresh(); openReview(); }
+    if (e.data?.type === 'niver') { await refresh(); openBdayMsg(e.data.id); }
     if (e.data?.type === 'checkin') { await refresh(); const it = items.find((i) => i.id === e.data.id); if (it && it.status === 'pendente') openCheckin(it); }
   });
 }
@@ -1589,9 +1606,9 @@ let serverRanks = { q: null, map: new Map() };
 const iso = (t) => (t ? new Date(t).toISOString() : null);
 const ms = (v) => (v ? Date.parse(v) : null);
 const toRow = (i) => ({ id: i.id, type: i.type, text: i.text, tags: i.tags || [], created_at: iso(i.createdAt), updated_at: iso(i.updatedAt),
-  due: iso(i.due), fim: iso(i.fim), status: i.status || null, notified: !!i.notified, snoozes: i.snoozes || 0, done_at: iso(i.doneAt), deleted: !!i.deleted });
+  due: iso(i.due), fim: iso(i.fim), status: i.status || null, notified: !!i.notified, snoozes: i.snoozes || 0, done_at: iso(i.doneAt), deleted: !!i.deleted, meta: i.meta || null });
 const fromRow = (r) => ({ id: r.id, type: r.type, text: r.text, tags: r.tags || [], createdAt: ms(r.created_at), updatedAt: ms(r.updated_at),
-  due: ms(r.due), fim: ms(r.fim), status: r.status, notified: r.notified, snoozes: r.snoozes, doneAt: ms(r.done_at), deleted: r.deleted });
+  due: ms(r.due), fim: ms(r.fim), status: r.status, notified: r.notified, snoozes: r.snoozes, doneAt: ms(r.done_at), deleted: r.deleted, meta: r.meta || null });
 
 function setSync(st) { syncState = st; const d = document.querySelector('#hdrSync'); if (d) d.className = 'syncdot ' + st; }
 function scheduleSync(delay = 1500) { clearTimeout(scheduleSync.t); scheduleSync.t = setTimeout(() => sync(), delay); }
@@ -1612,7 +1629,7 @@ async function sync(manual) {
     // 2) baixa o que mudou em outros aparelhos (cursor = hora do servidor)
     let since = (await metaGet('pullCursor')) || '1970-01-01T00:00:00Z', changed = false;
     for (;;) {
-      const { data, error } = await sb.from('items').select('id,type,text,tags,created_at,updated_at,server_at,due,fim,status,notified,snoozes,done_at,deleted')
+      const { data, error } = await sb.from('items').select('id,type,text,tags,created_at,updated_at,server_at,due,fim,status,notified,snoozes,done_at,deleted,meta')
         .gt('server_at', since).order('server_at').limit(500);
       if (error) throw error;
       for (const r of data) {
@@ -1744,6 +1761,7 @@ async function startApp() {
   if (p.toString()) history.replaceState(null, '', location.pathname);
   if (p.get('mover')) await moveToTomorrow(p.get('mover').split(',').filter(Boolean));
   if (p.get('revisao')) openReview();
+  else if (p.get('pessoa')) { if (p.get('msg')) openBdayMsg(p.get('pessoa')); else openPerson(p.get('pessoa')); }
   else if (p.get('meeting')) openMeeting();
   else if (p.get('capture')) openCapture(p.get('capture') === '1' ? 'nota' : p.get('capture'));
   else if (p.get('checkin')) { const it = items.find((i) => i.id === p.get('checkin')); if (it && it.status === 'pendente') openCheckin(it); }

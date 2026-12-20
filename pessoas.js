@@ -1,0 +1,316 @@
+/* Segundo Cérebro — Pessoas + aniversários
+   Cada pessoa é um registro type='pessoa'. Os dados estruturados ficam em it.meta:
+     { nome, rel, niver: 'MM-DD' ou 'AAAA-MM-DD', tel, notas, area, avisar, parabens: ano da última mensagem enviada }
+   O texto (it.text) é gerado a partir do meta para a busca e a IA. O telefone NÃO entra no texto (não vai para a IA). */
+
+const NIVER_CORES = { hoje: '#f97316', breve: '#f59e0b' };
+
+/* ---------- datas de aniversário ---------- */
+function niverParts(niver) {
+  const m = String(niver || '').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);
+  return m ? { ano: m[1] ? +m[1] : null, mes: +m[2], dia: +m[3] } : null;
+}
+const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+// próxima ocorrência (0h local), contando hoje
+function nextNiver(niver, from = Date.now()) {
+  const p = niverParts(niver); if (!p) return null;
+  const t0 = sod(from), y = new Date(from).getFullYear();
+  const at = (yy) => { const d = p.mes === 2 && p.dia === 29 && !isLeap(yy) ? 28 : p.dia; return new Date(yy, p.mes - 1, d).getTime(); };
+  let t = at(y); if (t < t0) t = at(y + 1);
+  return t;
+}
+const diasAte = (niver) => { const t = nextNiver(niver); return t == null ? null : Math.round((t - sod()) / DAY); };
+// idade que a pessoa faz no próximo aniversário
+function idadeFaz(niver) {
+  const p = niverParts(niver); if (!p || !p.ano) return null;
+  return new Date(nextNiver(niver)).getFullYear() - p.ano;
+}
+const fmtNiver = (niver) => { const p = niverParts(niver); return p ? `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}${p.ano ? '/' + p.ano : ''}` : ''; };
+const quandoNiver = (n) => (n === 0 ? 'hoje 🎉' : n === 1 ? 'amanhã' : `em ${n} dias`);
+// entende 12/03, 12/03/1980, 1980-03-12, 12-03
+function parseNiverInput(s) {
+  s = String(s || '').trim(); if (!s) return null;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return mkNiver(+m[3], +m[2], +m[1]);
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/);
+  if (m) { let y = m[3] ? +m[3] : null; if (y && y < 100) y += y > (new Date().getFullYear() % 100) ? 1900 : 2000; return mkNiver(+m[1], +m[2], y); }
+  return undefined; // inválido
+}
+function mkNiver(d, mo, y) {
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return undefined;
+  if (d > new Date(2000, mo, 0).getDate()) return undefined;
+  if (y && (y < 1900 || y > new Date().getFullYear())) return undefined;
+  const mmdd = `${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return y ? `${y}-${mmdd}` : mmdd;
+}
+
+/* ---------- telefone → WhatsApp ---------- */
+function waNumero(tel) {
+  let d = String(tel || '').replace(/\D/g, '');
+  if (!d) return '';
+  d = d.replace(/^0+/, '');
+  if (d.length === 10 || d.length === 11) d = '55' + d; // número do Brasil sem o 55
+  return d.length >= 12 ? d : '';
+}
+const waLink = (tel, texto) => (waNumero(tel) ? `https://wa.me/${waNumero(tel)}` : 'https://wa.me/') + (texto ? '?text=' + encodeURIComponent(texto) : '');
+
+/* ---------- registro ---------- */
+const pessoas = () => vis().filter((i) => i.type === 'pessoa');
+const metaP = (it) => it.meta || {};
+const nomeP = (it) => metaP(it).nome || rawTitle(it);
+function textoPessoa(m) {
+  const linhas = [`${m.nome} #pessoa #${m.area || 'pessoal'}`];
+  if (m.rel) linhas.push('Quem é: ' + m.rel);
+  if (m.niver) linhas.push('🎂 Aniversário: ' + fmtNiver(m.niver));
+  if (m.notas) linhas.push('', m.notas);
+  return linhas.join('\n');
+}
+async function salvarPessoa(it, m) {
+  const now = Date.now();
+  const novo = it ? { ...it } : { id: uid(), type: 'pessoa', createdAt: now, due: null, status: null, notified: false, snoozes: 0 };
+  novo.meta = { ...(it ? it.meta || {} : {}), ...m };
+  novo.text = textoPessoa(novo.meta);
+  novo.tags = tagsOf(novo.text);
+  novo.updatedAt = now;
+  await dbPut(novo);
+  return novo;
+}
+// registros que citam a pessoa pelo nome
+function citacoesDe(it) {
+  const n = norm(nomeP(it)).trim(); if (n.length < 3) return [];
+  const primeiro = n.split(/\s+/)[0];
+  const doisNomes = n.split(/\s+/).slice(0, 2).join(' ');
+  return vis().filter((i) => i.id !== it.id && i.type !== 'pessoa' && !(isConf(i) && !confOpen()))
+    .filter((i) => { const t = norm(i.text); return t.includes(n) || (doisNomes !== primeiro && t.includes(doisNomes)); })
+    .sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
+}
+
+/* ---------- linhas e seções ---------- */
+function personRowHTML(it) {
+  const m = metaP(it), n = m.niver ? diasAte(m.niver) : null;
+  const idade = m.niver ? idadeFaz(m.niver) : null;
+  const hoje = n === 0;
+  const meta = m.niver
+    ? `<span class="time" style="${hoje ? 'color:var(--red)' : ''}">🎂 ${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}</span>`
+    : '<span>sem aniversário</span>';
+  return `<div class="row" style="--c:${hoje ? NIVER_CORES.hoje : TYPES.pessoa.color}">
+    <span class="ico">${hoje ? '🎂' : TYPES.pessoa.icon}</span>
+    <div class="main" data-act="pessoa" data-id="${it.id}">
+      <div class="title">${esc(nomeP(it))}</div>
+      <div class="meta">${meta}${m.rel ? `<span>${esc(m.rel)}</span>` : ''}</div>
+    </div>
+    ${hoje ? `<button class="mini-btn" data-act="niver" data-id="${it.id}">${m.parabens === new Date().getFullYear() ? '✅ enviada' : '💬 Mensagem'}</button>` : ''}
+  </div>`;
+}
+
+// tela Hoje: aniversários de hoje (destaque) e dos próximos 7 dias
+function niverSection() {
+  const ps = pessoas().filter((p) => metaP(p).niver).map((p) => ({ p, n: diasAte(metaP(p).niver) })).filter((x) => x.n <= 7).sort((a, b) => a.n - b.n);
+  if (!ps.length) return '';
+  const hoje = ps.filter((x) => x.n === 0), breve = ps.filter((x) => x.n > 0);
+  const ano = new Date().getFullYear();
+  const cards = hoje.map(({ p }) => {
+    const m = metaP(p), idade = idadeFaz(m.niver), ok = m.parabens === ano;
+    return `<button class="meetcard" data-act="${ok ? 'pessoa' : 'niver'}" data-id="${p.id}" style="border-left-color:${NIVER_CORES.hoje}">
+      <span style="font-size:28px">🎂</span>
+      <div><b>Hoje: ${esc(m.nome)}${idade ? ` faz ${idade}` : ''}</b>
+      <span>${ok ? '✅ Mensagem enviada' : '💬 Toque para revisar a mensagem e mandar no WhatsApp'}</span></div></button>`;
+  }).join('');
+  const lista = breve.length ? `<div class="list">${breve.map(({ p }) => personRowHTML(p)).join('')}</div>` : '';
+  return `<section><h2><span class="dot" style="background:${NIVER_CORES.hoje}"></span>Aniversários</h2>${cards}${lista}</section>`;
+}
+
+// aba Tudo → filtro Pessoas
+let pessoaBusca = '';
+function renderPessoas(chipsHTML) {
+  const todas = pessoas();
+  const q = norm(pessoaBusca).trim();
+  const filt = q ? todas.filter((p) => norm(p.text).includes(q)) : todas;
+  const com = filt.filter((p) => metaP(p).niver).sort((a, b) => diasAte(metaP(a).niver) - diasAte(metaP(b).niver));
+  const sem = filt.filter((p) => !metaP(p).niver).sort((a, b) => nomeP(a).localeCompare(nomeP(b), 'pt-BR'));
+  return `
+  <header class="top"><h1>Pessoas<small>${todas.length} pessoa${todas.length === 1 ? '' : 's'} · ${todas.filter((p) => metaP(p).niver).length} com aniversário</small></h1></header>
+  ${areaBar()}
+  <div class="chips">${chipsHTML}</div>
+  <div class="row2" style="margin:10px 0"><button class="big" data-act="novapessoa">＋ Pessoa</button><button class="big ghost" data-act="vcf">📇 Importar contatos</button></div>
+  ${todas.length > 6 ? `<div class="searchbox"><span class="mag">🔎</span><input id="pq" type="search" autocomplete="off" placeholder="Buscar pessoa…" value="${esc(pessoaBusca)}"></div>` : ''}
+  ${com.length ? `<section><h2><span class="dot" style="background:${NIVER_CORES.breve}"></span>Próximos aniversários</h2><div class="list">${com.map(personRowHTML).join('')}</div></section>` : ''}
+  ${sem.length ? `<section><h2>Sem data de aniversário</h2><div class="list">${sem.map(personRowHTML).join('')}</div></section>` : ''}
+  ${!todas.length ? '<div class="empty" style="margin-top:16px">Ninguém cadastrado ainda.<br>Toque em <b>＋ Pessoa</b> ou importe seus contatos (.vcf) para trazer os aniversários.</div>' : ''}
+  <input type="file" id="vcfFile" accept=".vcf,text/vcard,text/x-vcard" class="hidden">`;
+}
+function mountPessoas() {
+  const pq = $('#pq');
+  if (pq) pq.addEventListener('input', () => { pessoaBusca = pq.value; clearTimeout(mountPessoas.t); mountPessoas.t = setTimeout(() => { render(); const n = $('#pq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); });
+  const f = $('#vcfFile');
+  if (f) f.onchange = async () => { const file = f.files[0]; f.value = ''; if (file) openVcfImport(await file.text()); };
+}
+
+/* ---------- ficha da pessoa ---------- */
+function openPerson(id, prefill = {}) {
+  const it = id ? items.find((i) => i.id === id) : null;
+  const m = it ? { ...metaP(it) } : { nome: prefill.nome || '', area: defaultArea(), avisar: true };
+  if (it && !m.nome) m.nome = rawTitle(it);
+  const cit = it ? citacoesDe(it) : [];
+  const n = m.niver ? diasAte(m.niver) : null, idade = m.niver ? idadeFaz(m.niver) : null;
+  openSheet(`
+    <h3>${TYPES.pessoa.icon} ${it ? esc(m.nome) : 'Nova pessoa'}</h3>
+    ${m.niver ? `<p class="hint" style="margin-top:-4px">🎂 ${fmtNiver(m.niver)} · ${quandoNiver(n)}${idade ? ` · faz ${idade} anos` : ''}</p>` : ''}
+    <div class="pform">
+      <label>Nome<input id="pNome" type="text" value="${esc(m.nome)}" placeholder="Nome e sobrenome" autocomplete="off"></label>
+      <label>Quem é<input id="pRel" type="text" value="${esc(m.rel || '')}" placeholder="ex.: irmã da igreja, colega da Frame, sogra"></label>
+      <div class="row2">
+        <label>🎂 Aniversário<input id="pNiver" type="text" inputmode="numeric" value="${esc(fmtNiver(m.niver))}" placeholder="dd/mm ou dd/mm/aaaa"></label>
+        <label>📱 WhatsApp<input id="pTel" type="tel" value="${esc(m.tel || '')}" placeholder="(81) 9…"></label>
+      </div>
+      <div class="chips" id="pArea">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === (m.area || 'pessoal') ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+      <label>Convívio e detalhes<textarea class="cap" id="pNotas" style="min-height:120px" placeholder="Família, filhos, gostos, como se conheceram, pedidos de oração, última conversa…">${esc(m.notas || '')}</textarea></label>
+      <label class="toggle"><input type="checkbox" id="pAvisar" ${m.avisar !== false ? 'checked' : ''}><span>🔔 Avisar no aniversário<small>às 8h, com a mensagem pronta para revisar</small></span></label>
+    </div>
+    <button class="big" id="pSave">Salvar</button>
+    ${it ? `<div class="row2" style="margin-top:8px">
+      <button class="big ghost" id="pMsg">🎂 Mensagem (IA)</button>
+      <a class="big ghost" id="pWa" href="${waLink(m.tel)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">💬 WhatsApp</a></div>` : ''}
+    ${cit.length ? `<p class="hint" style="margin:14px 2px 6px">Registros que citam ${esc(m.nome.split(' ')[0])}:</p>${listHTML(cit)}` : ''}
+    ${it ? '<button class="big danger" id="pDel">Excluir pessoa</button>' : ''}`, (s) => {
+    let area = m.area || 'pessoal';
+    $('#pArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#pArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+    const coletar = () => {
+      const nome = $('#pNome', s).value.trim();
+      if (!nome) { $('#pNome', s).focus(); toast('Escreva o nome'); return null; }
+      const nv = parseNiverInput($('#pNiver', s).value);
+      if (nv === undefined) { $('#pNiver', s).focus(); toast('Data inválida — use dd/mm ou dd/mm/aaaa'); return null; }
+      return { nome, rel: $('#pRel', s).value.trim(), niver: nv || null, tel: $('#pTel', s).value.trim(), notas: $('#pNotas', s).value.trim(), area, avisar: $('#pAvisar', s).checked };
+    };
+    $('#pSave', s).onclick = async () => {
+      const v = coletar(); if (!v) return;
+      const dup = !it && pessoas().find((p) => norm(nomeP(p)) === norm(v.nome));
+      if (dup && !confirm(`Já existe “${nomeP(dup)}”. Criar outra pessoa com o mesmo nome?`)) return;
+      await salvarPessoa(it, v); closeSheet(); await refresh(); toast(it ? 'Atualizado ✓' : 'Pessoa salva ✓');
+    };
+    const msg = $('#pMsg', s); if (msg) msg.onclick = async () => { const v = coletar(); if (!v) return; const novo = await salvarPessoa(it, v); await refresh(); openBdayMsg(novo.id); };
+    const wa = $('#pWa', s); if (wa) wa.onclick = () => { const t = $('#pTel', s).value.trim(); wa.href = waLink(t); };
+    const del = $('#pDel', s); if (del) del.onclick = async () => {
+      const copy = { ...it };
+      await dbDel(it.id); closeSheet(); await refresh();
+      toast('Pessoa excluída', 'Desfazer', async () => { await dbPut({ ...copy, deleted: false }); refresh(); });
+    };
+    if (!it) setTimeout(() => $('#pNome', s).focus(), 250);
+  });
+}
+
+/* ---------- mensagem de aniversário: IA rascunha, você revisa e envia ---------- */
+const TONS = [['carinhosa', '💛 Carinhosa'], ['pastoral', '🙏 Pastoral'], ['curta', '⚡ Curta'], ['formal', '👔 Formal']];
+function tomPadrao(m) { return m.area === 'igreja' ? 'pastoral' : m.area === 'trabalho' ? 'formal' : 'carinhosa'; }
+function openBdayMsg(id) {
+  const it = items.find((i) => i.id === id); if (!it) return;
+  const m = metaP(it);
+  let tom = tomPadrao(m), gerando = false;
+  const idade = m.niver ? idadeFaz(m.niver) : null, n = m.niver ? diasAte(m.niver) : null;
+  openSheet(`
+    <h3>🎂 Mensagem para ${esc(m.nome)}</h3>
+    <p class="hint" style="margin-top:-4px">${m.niver ? `${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}` : 'sem data de aniversário'}${m.rel ? ' · ' + esc(m.rel) : ''}</p>
+    <div class="chips" id="mTom">${TONS.map(([k, l]) => `<button class="chip ${k === tom ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+    <input type="text" id="mExtra" placeholder="Algo a incluir? (opcional) ex.: lembrar da viagem dele" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:8px">
+    <textarea class="cap" id="mTxt" style="min-height:170px" placeholder="A IA escreve aqui. Você pode editar à vontade."></textarea>
+    <p class="hint" id="mInfo"></p>
+    <div class="row2"><button class="big ghost" id="mGen">✨ Escrever com IA</button><button class="big ghost" id="mCopy">📋 Copiar</button></div>
+    <a class="big" id="mSend" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px;background:#22c55e">💬 Abrir no WhatsApp para enviar</a>
+    <p class="hint" style="text-align:center;margin-top:6px">${waNumero(m.tel) ? 'Abre a conversa com a mensagem pronta. Você confere e toca em enviar lá.' : 'Sem número cadastrado: o WhatsApp vai pedir para escolher o contato.'}</p>`, (s) => {
+    const txt = $('#mTxt', s), info = $('#mInfo', s), gen = $('#mGen', s), send = $('#mSend', s);
+    const upd = () => { send.href = waLink(m.tel, txt.value.trim()); };
+    txt.addEventListener('input', upd);
+    const escrever = async () => {
+      if (gerando) return;
+      if (!session || !navigator.onLine) { info.textContent = 'Sem internet/IA agora — escreva você mesmo e envie.'; return; }
+      gerando = true; gen.disabled = true; gen.textContent = '✨ Escrevendo…'; info.textContent = '';
+      try {
+        await new Promise((r) => { if (it._dirty) { sync().finally(r); } else r(); });
+        const r = await callIA('mensagem', { pessoa_id: it.id, tom, extra: $('#mExtra', s).value.trim() });
+        txt.value = r.mensagem || ''; upd();
+        info.textContent = r.usou ? `Usei: ${r.usou}. Revise antes de enviar.` : 'Revise antes de enviar.';
+      } catch (e) {
+        info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
+      } finally { gerando = false; gen.disabled = false; gen.textContent = '✨ Escrever outra'; }
+    };
+    $('#mTom', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; tom = b.dataset.k; s.querySelectorAll('#mTom .chip').forEach((c) => c.classList.toggle('on', c === b)); escrever(); };
+    gen.onclick = escrever;
+    $('#mCopy', s).onclick = async () => { try { await navigator.clipboard.writeText(txt.value); toast('Copiado ✓'); } catch (e) { txt.select(); } };
+    send.onclick = async (e) => {
+      if (!txt.value.trim()) { e.preventDefault(); toast('Escreva ou gere a mensagem primeiro'); return; }
+      upd();
+      const ano = new Date().getFullYear(), antes = m.parabens;
+      if (n === 0 || (n !== null && n >= 360)) { // é hoje (ou foi há poucos dias): marca como enviada
+        await salvarPessoa(it, { parabens: ano });
+        setTimeout(() => { closeSheet(); refresh(); toast('Marquei como enviada 🎉', 'Desfazer', async () => { await salvarPessoa(items.find((i) => i.id === id), { parabens: antes || null }); refresh(); }); }, 600);
+      }
+    };
+    upd();
+    if (session && navigator.onLine) escrever(); else info.textContent = 'Escreva a mensagem e envie.';
+  });
+}
+
+/* ---------- importar contatos (.vcf do iPhone, Android ou Google Contatos) ---------- */
+function parseVcf(raw) {
+  const lines = String(raw).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
+  const out = []; let c = null;
+  const val = (l) => l.slice(l.indexOf(':') + 1).replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim();
+  for (const l of lines) {
+    const up = l.toUpperCase();
+    if (up.startsWith('BEGIN:VCARD')) c = { tels: [] };
+    else if (up.startsWith('END:VCARD')) { if (c) { if (!c.nome && c.n) c.nome = c.n; if (c.nome) out.push(c); } c = null; }
+    else if (!c) continue;
+    else if (/^(ITEM\d+\.)?FN[;:]/i.test(l)) c.nome = val(l);
+    else if (/^(ITEM\d+\.)?N[;:]/i.test(l)) { const p = val(l).split(';'); c.n = [p[1], p[2], p[0]].filter(Boolean).join(' ').trim(); }
+    else if (/^(ITEM\d+\.)?TEL[;:]/i.test(l)) c.tels.push({ v: val(l), cel: /CELL|IPHONE|MOBILE/i.test(l.slice(0, l.indexOf(':'))) });
+    else if (/^(ITEM\d+\.)?BDAY[;:]/i.test(l)) {
+      const v = val(l), semAno = /X-APPLE-OMIT-YEAR/i.test(l);
+      let m = v.match(/^(\d{4})-?(\d{2})-?(\d{2})/), r = null;
+      if (m) r = mkNiver(+m[3], +m[2], semAno || +m[1] <= 1604 ? null : +m[1]);
+      else if ((m = v.match(/^--(\d{2})-?(\d{2})/))) r = mkNiver(+m[2], +m[1], null);
+      if (r) c.niver = r;
+    }
+    else if (/^(ITEM\d+\.)?NOTE[;:]/i.test(l)) c.nota = val(l);
+    else if (/^(ITEM\d+\.)?ORG[;:]/i.test(l)) c.org = val(l).replace(/;+$/, '').replace(/;/g, ' · ');
+  }
+  return out.map((c) => ({ nome: c.nome.replace(/\s+/g, ' '), niver: c.niver || null, tel: ((c.tels.find((t) => t.cel) || c.tels[0]) || {}).v || '', rel: c.org || '', notas: c.nota || '' }));
+}
+function openVcfImport(raw) {
+  const lista = parseVcf(raw);
+  if (!lista.length) { toast('Não achei contatos nesse arquivo'); return; }
+  const existentes = new Map(pessoas().map((p) => [norm(nomeP(p)), p]));
+  const rows = lista.map((c, k) => ({ ...c, k, ja: existentes.get(norm(c.nome)) }));
+  const comNiver = rows.filter((r) => r.niver).length;
+  let area = defaultArea();
+  openSheet(`
+    <h3>📇 Importar contatos</h3>
+    <p class="hint">${lista.length} contato${lista.length === 1 ? '' : 's'} no arquivo · ${comNiver} com aniversário. Marquei os que têm aniversário; quem já existe só ganha os dados que faltam.</p>
+    <div class="chips" style="margin:8px 0"><button class="chip" id="vTodos">Marcar todos</button><button class="chip" id="vNiver">Só com aniversário</button><button class="chip" id="vNada">Desmarcar</button></div>
+    <div class="chips" id="vArea">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    <div class="vlist">${rows.map((r) => `<label class="toggle" style="margin-bottom:6px"><input type="checkbox" data-k="${r.k}" ${r.niver ? 'checked' : ''}><span>${esc(r.nome)}${r.ja ? ' <small style="display:inline">· já cadastrado</small>' : ''}<small>${r.niver ? '🎂 ' + fmtNiver(r.niver) : 'sem aniversário'}${r.tel ? ' · 📱' : ''}${r.rel ? ' · ' + esc(r.rel) : ''}</small></span></label>`).join('')}</div>
+    <button class="big" id="vGo">Importar selecionados</button>`, (s) => {
+    const cbs = [...s.querySelectorAll('.vlist input')];
+    const cont = () => { $('#vGo', s).textContent = `Importar ${cbs.filter((c) => c.checked).length} selecionado(s)`; };
+    s.querySelector('.vlist').onchange = cont; cont();
+    $('#vTodos', s).onclick = () => { cbs.forEach((c) => (c.checked = true)); cont(); };
+    $('#vNada', s).onclick = () => { cbs.forEach((c) => (c.checked = false)); cont(); };
+    $('#vNiver', s).onclick = () => { cbs.forEach((c) => (c.checked = !!rows[+c.dataset.k].niver)); cont(); };
+    $('#vArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#vArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+    $('#vGo', s).onclick = async () => {
+      const sel = cbs.filter((c) => c.checked).map((c) => rows[+c.dataset.k]);
+      if (!sel.length) { toast('Nenhum selecionado'); return; }
+      let novos = 0, atual = 0;
+      for (const r of sel) {
+        if (r.ja) {
+          const m = metaP(r.ja), add = {};
+          if (!m.niver && r.niver) add.niver = r.niver;
+          if (!m.tel && r.tel) add.tel = r.tel;
+          if (!m.rel && r.rel) add.rel = r.rel;
+          if (Object.keys(add).length) { await salvarPessoa(r.ja, add); atual++; }
+        } else { await salvarPessoa(null, { nome: r.nome, niver: r.niver, tel: r.tel, rel: r.rel, notas: r.notas, area, avisar: true }); novos++; }
+      }
+      closeSheet(); tudoFilter = 'pessoa'; tab = 'tudo'; await refresh();
+      toast(`${novos} pessoa${novos === 1 ? '' : 's'} nova${novos === 1 ? '' : 's'}${atual ? ` · ${atual} atualizada${atual === 1 ? '' : 's'}` : ''} ✓`);
+    };
+  });
+}

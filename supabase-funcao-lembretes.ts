@@ -3,6 +3,7 @@
 // POST {}                   → pg_cron a cada minuto: push dos lembretes vencidos
 // POST {modo}  + x-cron     → resumos agendados: "manha" (8h), "noite" (21h30), "semana" (domingo 21h30)
 // POST {modo, teste:true}   → o próprio usuário (com login) pede um resumo de teste
+// Aniversários (pessoas com meta.niver): push às 8h no dia, "amanhã" no fechamento das 21h30 e a lista na revisão da semana
 // POST {acao:'agenda', de, ate} (com login) → eventos das agendas conectadas (iCal do Google/Outlook)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
@@ -223,6 +224,19 @@ async function digest(modo: string, onlyUser?: string) {
   let sent = 0;
   for (const u of users) {
     const p = (prefs ?? []).find((x) => x.user_id === u) || {};
+    // aniversários: avisos próprios, independentes do resumo
+    const ps = p.niver !== false ? await pessoasDe(u) : [];
+    const d0 = dayStart(now) + 12 * 3600e3; // meio-dia de hoje em Brasília (evita borda de fuso)
+    if (modo === 'manha') {
+      for (const pe of ps.filter((x) => fazNoDia(x.meta!.niver!, d0))) {
+        const idade = idadeEm(pe.meta!.niver!, d0);
+        sent += await sendTo(u, { kind: 'digest', modo: 'niver', ids: [pe.id], url: `./?pessoa=${pe.id}&msg=1`,
+          title: `🎂 Hoje: aniversário de ${nomeDe(pe)}${idade ? ` (${idade})` : ''}`,
+          body: 'Toque para revisar a mensagem e mandar no WhatsApp' });
+      }
+    }
+    const amanha = modo === 'noite' ? ps.filter((x) => fazNoDia(x.meta!.niver!, d0 + DAY)) : [];
+    const semana = modo === 'semana' ? ps.filter((x) => [1, 2, 3, 4, 5, 6, 7].some((k) => fazNoDia(x.meta!.niver!, d0 + k * DAY))) : [];
     if (!onlyUser && p[modo] === false) continue;
     const since = new Date(now - 8 * DAY).toISOString();
     const { data: its } = await sb.from('items').select('id,type,text,tags,due,status,created_at')
@@ -232,10 +246,34 @@ async function digest(modo: string, onlyUser?: string) {
     let agenda: unknown[] = [];
     if (modo === 'manha') { try { agenda = (await loadAgenda(u, dayStart(now), dayStart(now) + DAY)).events; } catch (_e) { /* segue sem agenda */ } }
     // deno-lint-ignore no-explicit-any
-    sent += await sendTo(u, buildDigest(modo, (its ?? []) as Item[], now, agenda as any[]));
+    const dg = buildDigest(modo, (its ?? []) as Item[], now, agenda as any[]);
+    if (amanha.length) dg.body += `\n🎂 Amanhã: ${listaNomes(amanha)}`;
+    if (semana.length) dg.body = `🎂 Aniversários na semana: ${listaNomes(semana)}\n` + dg.body;
+    sent += await sendTo(u, dg);
   }
   return { modo, users: users.length, sent };
 }
+
+/* ---------- aniversários (pessoas) ---------- */
+type Pessoa = { id: string; meta: { nome?: string; niver?: string | null; avisar?: boolean; parabens?: number } | null };
+const spDate = (t: number) => new Date(t + OFFSET); // campos UTC = data em Brasília
+const mmdd = (t: number) => { const d = spDate(t); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
+const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+// a pessoa faz aniversário no dia t? (29/02 vira 28/02 em ano não bissexto)
+function fazNoDia(niver: string, t: number) {
+  const m = niver.match(/(\d{2})-(\d{2})$/); if (!m) return false;
+  const d = spDate(t), y = d.getUTCFullYear();
+  let alvo = `${m[1]}-${m[2]}`;
+  if (alvo === '02-29' && !leap(y)) alvo = '02-28';
+  return alvo === mmdd(t);
+}
+const idadeEm = (niver: string, t: number) => { const m = niver.match(/^(\d{4})-/); return m ? spDate(t).getUTCFullYear() - Number(m[1]) : null; };
+async function pessoasDe(u: string) {
+  const { data } = await sb.from('items').select('id,meta').eq('user_id', u).eq('type', 'pessoa').eq('deleted', false).limit(5000);
+  return ((data ?? []) as Pessoa[]).filter((p) => p.meta?.niver && p.meta?.avisar !== false);
+}
+const nomeDe = (p: Pessoa) => String(p.meta?.nome || 'alguém').slice(0, 60);
+const listaNomes = (ps: Pessoa[]) => ps.slice(0, 4).map(nomeDe).join(', ') + (ps.length > 4 ? ` +${ps.length - 4}` : '');
 
 /* ---------- lembretes vencidos (a cada minuto) ---------- */
 async function dueReminders() {

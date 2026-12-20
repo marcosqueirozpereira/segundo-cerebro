@@ -68,3 +68,8 @@ grant execute on function public.status_indice(uuid, boolean) to service_role;
 
 -- Ajuste: atendimentos confidenciais entram na IA? (padrão: não)
 alter table public.prefs add column if not exists ia_conf boolean not null default false;
+
+-- Acesso da função "cerebro-ia" (chave de serviço) à tabela de trechos
+grant select, insert, update, delete on public.chunks to service_role;
+grant usage, select on sequence public.chunks_id_seq to service_role;
+grant select on public.chunks to authenticated;
