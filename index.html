@@ -23,214 +23,228 @@
   window.aplicarTema();
 })();
 </script>
+<link rel="stylesheet" href="icones.css">
 <style>
 :root{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 :root{
   --bg:#f6f5fb; --card:#ffffff; --ink:#16162a; --muted:#6b6b85; --line:#e6e4f0;
-  --brand:#4f46e5; --brand2:#8b5cf6; --red:#ef4444; --amber:#f59e0b; --green:#22c55e;
-  --shadow:0 6px 24px rgba(30,20,80,.08); --r:18px;
+  /* ação (roxo) e apoio (azul, só agenda) */
+  --brand:#4f46e5; --brand-ink:#4f46e5; --brand-soft:#ecebfc; --on-brand:#ffffff; --apoio:#0369a1; --neutro:#8b8ba3;
+  /* status: verde = feito, laranja = atenção, vermelho = atrasado ou erro */
+  --red:#dc2626; --amber:#d97706; --green:#16a34a; --ok-ink:#166534; --warn-ink:#92400e; --bad-ink:#b91c1c;
+  --toast:#16162a; --off:#85859c; --shadow:0 4px 16px rgba(30,20,80,.07);
+  /* espaços */ --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px;
+  /* textos */ --t1:12px; --t2:14px; --t3:16px; --t4:18px; --t5:20px; --t6:26px;
+  /* cantos */ --r1:8px; --r2:12px; --r3:16px; --r4:24px; --r:var(--r3);
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
-  :root[data-theme=dark]{--bg:#0f1020;--card:#191a30;--ink:#f1f0ff;--muted:#a3a3c2;--line:#2a2b48;--shadow:0 6px 24px rgba(0,0,0,.35)}
+  :root[data-theme=dark]{--bg:#0f1020;--card:#191a30;--ink:#f1f0ff;--muted:#a3a3c2;--line:#2f3052;--shadow:0 4px 16px rgba(0,0,0,.3);
+  --brand:#5b52ea;--brand-ink:#b4b8ff;--brand-soft:#2a2a55;--apoio:#38bdf8;--neutro:#8a8aa8;--red:#dc2626;--amber:#f59e0b;--green:#22c55e;--ok-ink:#86efac;--warn-ink:#fcd34d;--bad-ink:#fca5a5;--toast:#33345c}
+/* ícones: Lucide (lucide.dev, licença ISC); desenhos em icones.css */
+.ic{display:inline-block;flex:none;width:1.2em;height:1.2em;vertical-align:-.24em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.ico{flex:none;width:28px;font-size:var(--t5);text-align:center;color:var(--muted)}
+.ico .ic,.i .ic,.e .ic,.bell .ic,.mag .ic,.fab .ic,.check .ic{display:block;margin:auto}
+.aberta{border-left-color:var(--brand)!important}.aberta .ico{color:var(--brand-ink)}
+.bell{color:var(--brand-ink)}.mag{color:var(--muted)}
+.meetcard>.ico{font-size:22px;color:var(--muted)}.meetcard.aberta>.ico{color:var(--brand-ink)}
+input[type=checkbox]{accent-color:var(--brand)}
+.pform label.toggle{display:flex}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,textarea,select{font:inherit;color:inherit}
 .app{max-width:640px;margin:0 auto;padding:calc(12px + var(--safe-t)) 16px calc(112px + var(--safe-b))}
-header.top{display:flex;align-items:center;gap:12px;margin:4px 0 16px}
-header.top h1{font-size:26px;line-height:1.1;margin:0;flex:1}
-header.top h1 small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-top:4px}
-.icon-btn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow);font-size:20px}
+header.top{display:flex;align-items:center;gap:var(--e3);margin:var(--e1) 0 var(--e4)}
+header.top h1{font-size:var(--t6);line-height:1.1;margin:0;flex:1}
+header.top h1 small{display:block;font-size:var(--t2);font-weight:500;color:var(--muted);margin-top:var(--e1)}
+.icon-btn{width:44px;height:44px;border-radius:var(--r2);display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow);font-size:var(--t5)}
 
 /* resumo compacto da tela Hoje */
-.resumo{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border-left:6px solid var(--brand);margin-bottom:10px;padding:12px 14px}
+.resumo{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border-left:4px solid var(--brand);margin-bottom:var(--e3);padding:var(--e3) var(--e4)}
 .resumo.late{border-left-color:var(--red)}
 .resumo .dest{display:block;width:100%;padding:0;text-align:left}
-.resumo .lbl{display:block;font-size:13px;font-weight:600;color:var(--muted)}
-.resumo.late .lbl{color:#b91c1c}
-.resumo .t{display:block;font-size:18px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.resumo .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.resumo .nums div{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.2;color:var(--muted);font-weight:600}
-.resumo .nums b{font-size:22px;line-height:1;color:var(--ink)}
+.resumo .lbl{display:block;font-size:var(--t2);font-weight:600;color:var(--muted)}
+.resumo.late .lbl{color:var(--bad-ink)}
+.resumo .t{display:block;font-size:var(--t4);font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resumo .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e2);margin-top:var(--e2);padding-top:var(--e2);border-top:1px solid var(--line)}
+.resumo .nums div{display:flex;align-items:center;gap:var(--e2);font-size:var(--t1);line-height:1.2;color:var(--muted);font-weight:600}
+.resumo .nums b{font-size:var(--t5);line-height:1;color:var(--ink)}
 .resumo .nums .zero b{color:var(--muted)}
-.resumo .nums .red b{color:#b91c1c}
-:root[data-theme=dark] .resumo.late .lbl,:root[data-theme=dark] .resumo .nums .red b{color:#fca5a5}
+.resumo .nums .red b{color:var(--bad-ink)}
 
-section h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 4px 8px;display:flex;align-items:center;gap:8px}
-section h2 .dot{width:10px;height:10px;border-radius:50%}
-.list{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px;box-shadow:var(--shadow);border-left:6px solid var(--c,#999);min-height:60px}
+section h2{font-size:var(--t2);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:var(--e5) var(--e1) var(--e2);display:flex;align-items:center;gap:var(--e2)}
+section h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--neutro)}
+.list{display:flex;flex-direction:column;gap:var(--e2)}
+.row{display:flex;align-items:center;gap:var(--e3);background:var(--card);border-radius:var(--r3);padding:var(--e3);box-shadow:var(--shadow);border-left:4px solid var(--c,var(--neutro));min-height:60px}
 .row .main{flex:1;min-width:0}
 .row .title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .meta{font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
-.row .ico{font-size:22px;width:28px;text-align:center}
-.check{width:34px;height:34px;flex:none;border-radius:50%;border:3px solid var(--c,#999);display:grid;place-items:center;font-size:16px;color:#fff}
+.row .meta{font-size:var(--t2);color:var(--muted);display:flex;gap:var(--e2);flex-wrap:wrap;margin-top:2px}
+.row .ico{font-size:var(--t5);width:28px;text-align:center}
+.check{width:34px;height:34px;flex:none;border-radius:50%;border:3px solid var(--c,var(--neutro));display:grid;place-items:center;font-size:var(--t3);color:var(--on-brand)}
 .check.done{background:var(--c)}
 .row.late{background:color-mix(in srgb,var(--red) 8%,var(--card))}
-.time{font-weight:700;font-size:14px;color:var(--ink);background:var(--bg);padding:2px 8px;border-radius:8px}
-.time.late{color:#fff;background:var(--red)}
-.tag{font-size:12px;font-weight:600;color:var(--brand2);background:color-mix(in srgb,var(--brand2) 12%,transparent);padding:1px 8px;border-radius:999px}
-.empty{color:var(--muted);text-align:center;padding:18px;border:2px dashed var(--line);border-radius:var(--r);font-size:15px}
-.mini-btn{font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.time{font-weight:700;font-size:var(--t2);color:var(--ink);background:var(--bg);padding:2px var(--e2);border-radius:var(--r1)}
+.time.late{color:var(--on-brand);background:var(--red)}
+.tag{font-size:var(--t1);font-weight:600;color:var(--brand-ink);background:var(--brand-soft);padding:1px var(--e2);border-radius:999px}
+.empty{color:var(--muted);text-align:center;padding:var(--e4);border:2px dashed var(--line);border-radius:var(--r);font-size:var(--t2)}
+.mini-btn{font-size:var(--t2);font-weight:700;padding:var(--e2) var(--e3);border-radius:var(--r1);background:var(--bg)}
 
 /* barra inferior + botão capturar */
 nav.bottom{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 10px calc(6px + var(--safe-b));display:grid;grid-template-columns:repeat(5,1fr);z-index:20}
-nav.bottom button{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:600;color:var(--muted);padding:6px 0;border-radius:12px}
-nav.bottom button .i{font-size:22px}
-nav.bottom button.on{color:var(--brand)}
+nav.bottom button{display:flex;flex-direction:column;align-items:center;font-size:var(--t1);font-weight:600;color:var(--muted);padding:var(--e2) 0;border-radius:var(--r2)}
+nav.bottom button .i{font-size:var(--t5)}
+nav.bottom button.on{color:var(--brand-ink)}
 
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(9px + var(--safe-b));width:56px;height:56px;border-radius:18px;z-index:21;
-  background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:34px;line-height:1;font-weight:300;box-shadow:0 4px 12px rgba(79,70,229,.35);display:grid;place-items:center}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(9px + var(--safe-b));width:56px;height:56px;border-radius:var(--r3);z-index:21;
+  background:var(--brand);color:var(--on-brand);font-size:var(--t6);line-height:1;font-weight:300;box-shadow:var(--shadow);display:grid;place-items:center}
 .fab:active{transform:translateX(-50%) scale(.94)}
 
 /* folhas (bottom sheets) */
 .scrim{position:fixed;inset:0;background:rgba(10,8,30,.45);z-index:40;display:none}
 .scrim.show{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:640px;margin:0 auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 16px calc(18px + var(--safe-b));
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:640px;margin:0 auto;background:var(--card);border-radius:var(--r4) var(--r4) 0 0;padding:10px 16px calc(18px + var(--safe-b));
   transform:translateY(105%);transition:transform .22s ease;max-height:92vh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
 .sheet.show{transform:none}
-.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto}
-.sheetbar{position:sticky;top:-10px;z-index:5;display:flex;align-items:center;justify-content:space-between;margin:-10px -16px 6px;padding:10px 12px 8px 16px;background:var(--card);border-radius:26px 26px 0 0}
+.grab{width:44px;height:5px;border-radius:var(--r1);background:var(--line);margin:0 auto}
+.sheetbar{position:sticky;top:-10px;z-index:5;display:flex;align-items:center;justify-content:space-between;margin:-10px -16px 6px;padding:var(--e3) var(--e3) var(--e2) var(--e4);background:var(--card);border-radius:var(--r4) var(--r4) 0 0}
 .sheetbar .grab{position:absolute;left:50%;top:8px;transform:translateX(-50%)}
-.closebtn{margin-left:auto;display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:14px;background:var(--bg);font-weight:700;font-size:15px;min-height:44px}
-.sheet h3{margin:4px 0 12px;font-size:20px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.chip{flex:none;padding:10px 14px;border-radius:999px;background:var(--bg);font-weight:600;font-size:15px;border:2px solid transparent;white-space:nowrap}
+.closebtn{margin-left:auto;display:flex;align-items:center;gap:var(--e2);padding:var(--e3) var(--e4);border-radius:var(--r2);background:var(--bg);font-weight:700;font-size:var(--t2);min-height:44px}
+.sheet h3{margin:var(--e1) 0 var(--e3);font-size:var(--t5)}
+.chips{display:flex;gap:var(--e2);overflow-x:auto;padding-bottom:var(--e1);scrollbar-width:none}
+.chip{flex:none;padding:var(--e3) var(--e4);border-radius:999px;background:var(--bg);font-weight:600;font-size:var(--t2);border:2px solid transparent;white-space:nowrap}
 .chip.on{border-color:var(--c,var(--brand));background:color-mix(in srgb,var(--c,var(--brand)) 14%,var(--card))}
-textarea.cap{width:100%;min-height:140px;border:2px solid var(--line);border-radius:16px;padding:14px;background:var(--bg);resize:vertical;margin:12px 0 8px;font-size:17px;outline:none}
+textarea.cap{width:100%;min-height:140px;border:2px solid var(--line);border-radius:var(--r3);padding:var(--e4);background:var(--bg);resize:vertical;margin:var(--e3) 0 var(--e2);font-size:var(--t3);outline:none}
 textarea.cap:focus{border-color:var(--brand)}
-.hint{font-size:13px;color:var(--muted);margin:0 2px 10px}
-.remind{background:var(--bg);border-radius:16px;padding:12px;margin:10px 0}
-.remind .chips{margin-top:8px}
-input[type=datetime-local],input[type=search]{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:8px}
-.big{width:100%;padding:16px;border-radius:16px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));margin-top:8px}
+.hint{font-size:var(--t2);color:var(--muted);margin:0 2px var(--e3)}
+.remind{background:var(--bg);border-radius:var(--r3);padding:var(--e3);margin:var(--e3) 0}
+.remind .chips{margin-top:var(--e2)}
+input[type=datetime-local],input[type=search]{width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e2)}
+.big{width:100%;padding:var(--e4);border-radius:var(--r3);font-size:var(--t4);font-weight:700;color:var(--on-brand);background:var(--brand);margin-top:var(--e2)}
 .big.ghost{background:var(--bg);color:var(--ink)}
 .big.danger{background:transparent;color:var(--red);border:2px solid color-mix(in srgb,var(--red) 40%,transparent)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--e2)}
 
 /* check-in */
 .checkin{text-align:center}
-.checkin .bell{font-size:52px;margin-top:4px}
-.checkin .q{font-size:22px;font-weight:800;margin:6px 0 2px}
-.checkin .what{font-size:18px;margin-bottom:14px;color:var(--muted)}
-.ans{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.ans button{padding:16px 6px;border-radius:18px;font-weight:800;font-size:16px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.ans button .e{font-size:30px}
-.a-done{background:color-mix(in srgb,var(--green) 18%,var(--card));color:#15803d}
-.a-snz{background:color-mix(in srgb,var(--amber) 20%,var(--card));color:#b45309}
-.a-no{background:color-mix(in srgb,var(--red) 14%,var(--card));color:#b91c1c}
-:root[data-theme=dark] .a-done{color:#86efac}:root[data-theme=dark] .a-snz{color:#fcd34d}:root[data-theme=dark] .a-no{color:#fca5a5}
+.checkin .bell{font-size:52px;margin-top:var(--e1)}
+.checkin .q{font-size:var(--t5);font-weight:800;margin:var(--e2) 0 2px}
+.checkin .what{font-size:var(--t4);margin-bottom:var(--e4);color:var(--muted)}
+.ans{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--e3)}
+.ans button{padding:var(--e4) var(--e2);border-radius:var(--r3);font-weight:800;font-size:var(--t3);display:flex;flex-direction:column;align-items:center;gap:var(--e1)}
+.ans button .e{font-size:var(--t6)}
+.a-done{background:color-mix(in srgb,var(--green) 18%,var(--card));color:var(--ok-ink)}
+.a-snz{background:color-mix(in srgb,var(--amber) 20%,var(--card));color:var(--warn-ink)}
+.a-no{background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--bad-ink)}
 
 /* busca */
 .searchbox{position:relative}
-.searchbox input{font-size:17px;padding:16px 16px 16px 46px;border-radius:18px;box-shadow:var(--shadow);border:2px solid transparent;margin:0}
+.searchbox input{font-size:var(--t3);padding:var(--e4) var(--e4) var(--e4) 46px;border-radius:var(--r3);box-shadow:var(--shadow);border:2px solid transparent;margin:0}
 .searchbox input:focus{border-color:var(--brand);outline:none}
-.searchbox .mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:18px}
-.answer{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);border-top:6px solid var(--c,var(--brand));margin-top:16px}
-.answer .lead{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.answer .h{font-size:20px;font-weight:800;margin:4px 0}
-.answer ul{padding-left:20px;margin:10px 0 6px}
-.answer li{margin:6px 0}
-mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;border-radius:4px;padding:0 2px}
-.tagcloud{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.tagcloud .chip{padding:9px 13px;font-size:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);box-shadow:0 1px 3px rgba(30,20,80,.08)}
+.searchbox .mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:var(--t4)}
+.answer{background:var(--card);border-radius:var(--r);padding:var(--e4);box-shadow:var(--shadow);border-top:4px solid var(--c,var(--brand));margin-top:var(--e4)}
+.answer .lead{font-size:var(--t2);font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.answer .h{font-size:var(--t5);font-weight:800;margin:var(--e1) 0}
+.answer ul{padding-left:var(--e5);margin:var(--e3) 0 var(--e2)}
+.answer li{margin:var(--e2) 0}
+mark{background:color-mix(in srgb,var(--brand) 28%,transparent);color:inherit;border-radius:4px;padding:0 2px}
+.tagcloud{display:flex;flex-wrap:wrap;gap:var(--e2);margin-top:var(--e2)}
+.tagcloud .chip{padding:var(--e2) var(--e3);font-size:var(--t2);background:var(--card);border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);box-shadow:0 1px 3px rgba(30,20,80,.08)}
 .tagcloud .chip .n{color:var(--muted);font-weight:500}
-.tagcloud .chip.more{color:var(--brand);background:transparent;border-color:transparent;box-shadow:none}
-:root[data-theme=dark] .tagcloud .chip.more{color:#a5b4fc}
-.examples button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);margin-top:8px;font-size:15px;color:var(--muted)}
+.tagcloud .chip.more{color:var(--brand-ink);background:transparent;border-color:transparent;box-shadow:none}
+.examples button{display:block;width:100%;text-align:left;padding:var(--e3) var(--e4);border-radius:var(--r2);background:var(--card);box-shadow:var(--shadow);margin-top:var(--e2);font-size:var(--t2);color:var(--muted)}
 
-.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:#16162a;color:#fff;padding:12px 16px;border-radius:14px;z-index:60;transition:.2s;display:flex;gap:14px;align-items:center;max-width:92vw;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--toast);color:var(--on-brand);padding:var(--e3) var(--e4);border-radius:var(--r2);z-index:60;transition:.2s;display:flex;gap:var(--e4);align-items:center;max-width:92vw;font-weight:600}
 .toast{pointer-events:none}.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
-.toast button{color:#c4b5fd;font-weight:800}
-.settings p{color:var(--muted);font-size:14px;margin:6px 2px 10px}
-.settings .sec{margin-top:30px}
+.toast button{color:#c7d2fe;font-weight:800}
+.settings p{color:var(--muted);font-size:var(--t2);margin:var(--e2) 2px var(--e3)}
+.settings .sec{margin-top:var(--e6)}
 .settings .sec:first-of-type{margin-top:0}
-.settings .sec>b{font-size:17px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--bg);border-radius:14px}
-.seg button{min-height:44px;border-radius:11px;font-weight:700;font-size:15px;color:var(--muted)}
-.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+.settings .sec>b{font-size:var(--t3)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e1);padding:var(--e1);background:var(--bg);border-radius:var(--r2)}
+.seg button{min-height:44px;border-radius:var(--r2);font-weight:700;font-size:var(--t2);color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
 .so-pc{display:none}
 @media (hover:hover) and (pointer:fine){.so-pc{display:block}}
 .settings .toggle{justify-content:space-between;cursor:pointer}
-.settings .toggle input{appearance:none;-webkit-appearance:none;order:2;flex:none;width:50px;height:30px;margin:0;border-radius:999px;background:#85859c;position:relative;cursor:pointer;transition:background .15s}
+.settings .toggle input{appearance:none;-webkit-appearance:none;order:2;flex:none;width:50px;height:30px;margin:0;border-radius:999px;background:var(--off);position:relative;cursor:pointer;transition:background .15s}
 .settings .toggle input::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
 .settings .toggle input:checked{background:var(--brand)}
 .settings .toggle input:checked::after{transform:translateX(20px)}
 .settings .toggle input:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
-.status{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg)}
-.status.ok{color:#15803d;background:color-mix(in srgb,var(--green) 16%,transparent)}
-.status.warn{color:#b45309;background:color-mix(in srgb,var(--amber) 18%,transparent)}
+.status{display:inline-block;font-size:var(--t2);font-weight:700;padding:var(--e1) var(--e3);border-radius:999px;background:var(--bg)}
+.status.ok{color:var(--ok-ink);background:color-mix(in srgb,var(--green) 16%,transparent)}
+.status.warn{color:var(--warn-ink);background:color-mix(in srgb,var(--amber) 18%,transparent)}
 .hidden{display:none!important}
-.ev{display:flex;gap:12px;align-items:stretch;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow);border-left:6px solid var(--c);cursor:pointer;width:100%;text-align:left}
-.ev .hr{min-width:64px;font-weight:800;font-size:14px;line-height:1.25}
+.ev{display:flex;gap:var(--e3);align-items:stretch;background:var(--card);border-radius:var(--r3);padding:var(--e3) var(--e3);box-shadow:var(--shadow);border-left:4px solid var(--c);cursor:pointer;width:100%;text-align:left}
+.ev .hr{min-width:64px;font-weight:800;font-size:var(--t2);line-height:1.25}
 .ev .hr small{display:block;font-weight:600;color:var(--muted)}
 .ev .tt{flex:1;min-width:0}.ev .tt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ev .tt span{font-size:13px;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .tt span{font-size:var(--t2);color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ev .agora{display:inline-block}
 .ev.past{border-left-color:color-mix(in srgb,var(--c) 40%,var(--card));box-shadow:none;background:color-mix(in srgb,var(--card) 65%,var(--bg))}
 .ev.past .hr,.ev.past .tt b{color:var(--muted);font-weight:600}
-.ev .fim{align-self:center;flex:none;font-size:12px;font-weight:600;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);padding:1px 8px;border-radius:999px}
+.ev .fim{align-self:center;flex:none;font-size:var(--t1);font-weight:600;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);padding:1px var(--e2);border-radius:999px}
 .ev.now{outline:3px solid color-mix(in srgb,var(--c) 45%,transparent)}
-.ev .agora{font-size:11px;font-weight:800;color:#fff;background:var(--red);padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:middle}
-.calrow{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-radius:12px;margin-bottom:6px}
+.ev .agora{font-size:var(--t1);font-weight:800;color:var(--on-brand);background:var(--brand);padding:1px var(--e2);border-radius:var(--r1);margin-left:var(--e2);vertical-align:middle}
+.calrow{display:flex;align-items:center;gap:var(--e3);padding:var(--e3) var(--e3);background:var(--bg);border-radius:var(--r2);margin-bottom:var(--e2)}
 .calrow .dot{width:14px;height:14px;border-radius:50%}
 .calrow b{flex:1}
-.colors{display:flex;gap:8px;margin:8px 0}
+.colors{display:flex;gap:var(--e2);margin:var(--e2) 0}
 .colors button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
 .colors button.on{border-color:var(--ink)}
-details.help{background:var(--bg);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
+details.help{background:var(--bg);border-radius:var(--r2);padding:var(--e3) var(--e3);margin:var(--e2) 0;font-size:var(--t2)}
 details.help summary{font-weight:700;cursor:pointer}
-details.help ol{padding-left:18px;margin:8px 0}
-.whenhint{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--amber) 18%,var(--card));border:2px solid color-mix(in srgb,var(--amber) 50%,transparent);margin:0 0 8px}
+details.help ol{padding-left:var(--e4);margin:var(--e2) 0}
+.whenhint{display:inline-flex;align-items:center;gap:var(--e2);padding:var(--e3) var(--e4);border-radius:999px;font-weight:700;font-size:var(--t2);background:var(--brand-soft);border:2px solid color-mix(in srgb,var(--brand) 40%,transparent);margin:0 0 var(--e2)}
 .whenhint.on{background:color-mix(in srgb,var(--green) 16%,var(--card));border-color:color-mix(in srgb,var(--green) 50%,transparent)}
-.micbtn{float:right;margin-top:-4px;padding:8px 12px;border-radius:12px;background:var(--bg);font-weight:700;font-size:14px}
-.micbtn.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+.micbtn{float:right;margin-top:-4px;padding:var(--e2) var(--e3);border-radius:var(--r2);background:var(--bg);font-weight:700;font-size:var(--t2)}
+.micbtn.rec{background:var(--red);color:var(--on-brand);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.6}}
-.toggle{display:flex;align-items:center;gap:12px;padding:12px;background:var(--bg);border-radius:14px;margin-bottom:8px;font-weight:600}
+.toggle{display:flex;align-items:center;gap:var(--e3);padding:var(--e3);background:var(--bg);border-radius:var(--r2);margin-bottom:var(--e2);font-weight:600}
 .toggle input{width:22px;height:22px}
 .toggle small{display:block;color:var(--muted);font-weight:500}
 .areabar{margin:-4px 0 14px}
-.areabar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.areabar .chip{padding:8px 4px;font-size:13px;text-align:center}
-.answer li.sub{list-style:none;margin:12px 0 2px -20px;font-weight:800;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.meetcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);border-left:6px solid #3b82f6;margin-bottom:6px}
-.aibtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:13px;border-radius:var(--r);font-weight:800;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;box-shadow:var(--shadow)}
-.ai{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);border-top:6px solid #7c3aed;margin-top:12px}
-.ai .lead{font-size:13px;font-weight:800;color:#7c3aed;text-transform:uppercase;letter-spacing:.04em}
-.ai .txt{font-size:17px;line-height:1.5;margin:8px 0 4px;white-space:pre-wrap}
-.ai .cite{display:inline-block;min-width:22px;padding:0 6px;margin:0 1px;border-radius:8px;background:#ede9fe;color:#5b21b6;font-size:13px;font-weight:800;vertical-align:1px}
-.ai .src{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);border-left:4px solid var(--c,#7c3aed)}
-.ai .src small{display:block;color:var(--muted);font-size:12px;font-weight:700}
-.ai .src q{display:block;font-style:italic;margin-top:4px;line-height:1.4}
+.areabar{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--e2)}
+.areabar .chip{padding:var(--e2) var(--e1);font-size:var(--t2);text-align:center}
+.answer li.sub{list-style:none;margin:12px 0 2px -20px;font-weight:800;font-size:var(--t2);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.meetcard{display:flex;align-items:center;gap:var(--e3);width:100%;text-align:left;background:var(--card);border-radius:var(--r);padding:var(--e4);box-shadow:var(--shadow);border-left:4px solid var(--neutro);margin-bottom:var(--e2)}
+.aibtn{display:flex;align-items:center;justify-content:center;gap:var(--e2);width:100%;margin-top:var(--e3);padding:var(--e3);border-radius:var(--r);font-weight:800;background:var(--brand);color:var(--on-brand);box-shadow:var(--shadow)}
+.ai{background:var(--card);border-radius:var(--r);padding:var(--e4);box-shadow:var(--shadow);border-top:4px solid var(--brand);margin-top:var(--e3)}
+.ai .lead{font-size:var(--t2);font-weight:800;color:var(--brand-ink);text-transform:uppercase;letter-spacing:.04em}
+.ai .txt{font-size:var(--t3);line-height:1.5;margin:var(--e2) 0 var(--e1);white-space:pre-wrap}
+.ai .cite{display:inline-block;min-width:22px;padding:0 var(--e2);margin:0 1px;border-radius:var(--r1);background:var(--brand-soft);color:var(--brand-ink);font-size:var(--t2);font-weight:800;vertical-align:1px}
+.ai .src{display:block;width:100%;text-align:left;margin-top:var(--e2);padding:var(--e3) var(--e3);border-radius:var(--r2);background:var(--bg);border-left:4px solid var(--c,var(--brand))}
+.ai .src small{display:block;color:var(--muted);font-size:var(--t1);font-weight:700}
+.ai .src q{display:block;font-style:italic;margin-top:var(--e1);line-height:1.4}
 .ai .dots::after{content:'…';animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
-.quote{background:#ede9fe;color:#3b0764;border-radius:12px;padding:10px 12px;margin:8px 0;font-style:italic;line-height:1.4}
-.quote small{display:block;font-style:normal;font-weight:800;font-size:12px;margin-bottom:2px}
-.drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;color:var(--muted);margin:8px 0}
-.pform label{display:block;font-weight:700;font-size:14px;margin-bottom:10px}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:4px;font-weight:400;font-size:16px}.pform .chips{margin-bottom:10px}.vlist{max-height:46vh;overflow:auto;margin:10px 0}
+.quote{background:var(--brand-soft);color:var(--ink);border-radius:var(--r2);padding:var(--e3) var(--e3);margin:var(--e2) 0;font-style:italic;line-height:1.4}
+.quote small{display:block;font-style:normal;font-weight:800;font-size:var(--t1);margin-bottom:2px}
+.drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:var(--e4);text-align:center;color:var(--muted);margin:var(--e2) 0}
+.pform label{display:block;font-weight:700;font-size:var(--t2);margin-bottom:var(--e3)}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e1);font-weight:400;font-size:var(--t3)}.pform .chips{margin-bottom:var(--e3)}.vlist{max-height:46vh;overflow:auto;margin:var(--e3) 0}
 .meetcard.ask{flex-wrap:wrap}.meetcard.ask>div:first-of-type{flex:1;min-width:0}
-.meetcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-.meetcard .acts button{min-height:44px;border-radius:12px;font-weight:700;font-size:15px;background:var(--bg)}
-.meetcard .acts .pri{background:var(--brand);color:#fff}
-.meetcard b{display:block}.meetcard span{color:var(--muted);font-size:14px}
-.mt h4{margin:16px 2px 6px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.mt input[type=text],.mt input[type=date],.mt textarea,.mt select{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px}
+.meetcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--e2);width:100%}
+.meetcard .acts button{min-height:44px;border-radius:var(--r2);font-weight:700;font-size:var(--t2);background:var(--bg)}
+.meetcard .acts .pri{background:var(--brand);color:var(--on-brand)}
+.meetcard b{display:block}.meetcard span{color:var(--muted);font-size:var(--t2)}
+.mt h4{margin:var(--e4) 2px var(--e2);font-size:var(--t2);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mt input[type=text],.mt input[type=date],.mt textarea,.mt select{width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--bg);font-size:var(--t3)}
 .mt textarea{min-height:84px;resize:vertical}
 .mt input:focus,.mt textarea:focus{border-color:var(--brand);outline:none}
-.task{background:var(--bg);border-radius:14px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.task{background:var(--bg);border-radius:var(--r2);padding:var(--e3);margin-bottom:var(--e2);display:grid;grid-template-columns:1fr 1fr;gap:var(--e2)}
 .task .full{grid-column:1/-1}
-.task input,.task select{background:var(--card)!important;padding:10px!important}
-.timer{font-size:14px;font-weight:700;color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,transparent);padding:4px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}
-.login{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:10px;max-width:420px;margin:0 auto}
-.login img{width:84px;height:84px;border-radius:24px;margin:0 auto 6px;display:block;box-shadow:var(--shadow)}
-.login h1{text-align:center;margin:0 0 4px;font-size:28px}
-.login p{text-align:center;color:var(--muted);margin:0 0 10px}
-.login input{width:100%;padding:15px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:17px}
+.task input,.task select{background:var(--card)!important;padding:var(--e3)!important}
+.timer{font-size:var(--t2);font-weight:700;color:var(--brand-ink);background:var(--brand-soft);padding:var(--e1) var(--e3);border-radius:999px;margin-left:var(--e2);vertical-align:middle}
+.login{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:var(--e3);max-width:420px;margin:0 auto}
+.login img{width:84px;height:84px;border-radius:var(--r4);margin:0 auto var(--e2);display:block;box-shadow:var(--shadow)}
+.login h1{text-align:center;margin:0 0 var(--e1);font-size:var(--t6)}
+.login p{text-align:center;color:var(--muted);margin:0 0 var(--e3)}
+.login input{width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);font-size:var(--t3)}
 .login input:focus{border-color:var(--brand);outline:none}
-.login .msg{min-height:22px;text-align:center;font-weight:600;font-size:14px}
-.login .msg.err{color:var(--red)} .login .msg.ok{color:#16a34a}
-.linkbtn{color:var(--brand);font-weight:700;padding:10px;text-align:center;width:100%}
-.syncdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#94a3b8;margin-right:6px;vertical-align:middle}
+.login .msg{min-height:22px;text-align:center;font-weight:600;font-size:var(--t2)}
+.login .msg.err{color:var(--red)} .login .msg.ok{color:var(--ok-ink)}
+.linkbtn{color:var(--brand-ink);font-weight:700;padding:var(--e3);text-align:center;width:100%}
+.syncdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--neutro);margin-right:var(--e2);vertical-align:middle}
 .syncdot.ok{background:var(--green)} .syncdot.busy{background:var(--amber)} .syncdot.err{background:var(--red)}
 </style>
 </head>
@@ -243,13 +257,13 @@ details.help ol{padding-left:18px;margin:8px 0}
 <script src="mensagens.js"></script>
 
 <nav class="bottom" aria-label="Navegação">
-  <button data-tab="hoje" class="on"><span class="i">☀️</span>Hoje</button>
-  <button data-tab="buscar"><span class="i">🔎</span>Buscar</button>
+  <button data-tab="hoje" class="on"><span class="i"><i class="ic i-sun"></i></span>Hoje</button>
+  <button data-tab="buscar"><span class="i"><i class="ic i-search"></i></span>Buscar</button>
   <div class="spacer"></div>
-  <button data-tab="tudo"><span class="i">🗂️</span>Biblioteca</button>
-  <button data-act="settings"><span class="i">⚙️</span>Ajustes</button>
+  <button data-tab="tudo"><span class="i"><i class="ic i-library"></i></span>Biblioteca</button>
+  <button data-act="settings"><span class="i"><i class="ic i-settings"></i></span>Ajustes</button>
 </nav>
-<button class="fab" id="fab" aria-label="Capturar (atalho: N)">+</button>
+<button class="fab" id="fab" aria-label="Capturar (atalho: N)"><i class="ic i-plus"></i></button>
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
@@ -263,14 +277,14 @@ details.help ol{padding-left:18px;margin:8px 0}
    ========================================================= */
 
 const TYPES = {
-  reuniao: { label: 'Reunião', icon: '👥', color: '#3b82f6' },
-  insight: { label: 'Insight', icon: '✨', color: '#a855f7' },
-  ideia:   { label: 'Ideia',   icon: '💡', color: '#eab308' },
-  nota:    { label: 'Nota',    icon: '📝', color: '#64748b' },
-  tarefa:  { label: 'Tarefa',  icon: '✅', color: '#22c55e' },
-  compromisso: { label: 'Compromisso', icon: '📅', color: '#0ea5e9' },
-  atendimento: { label: 'Atendimento', icon: '🔒', color: '#be185d' },
-  pessoa: { label: 'Pessoa', icon: '🧑', color: '#f97316' },
+  reuniao: { label: 'Reunião', icon: '<i class="ic i-users"></i>', color: 'var(--brand)' },
+  insight: { label: 'Insight', icon: '<i class="ic i-sparkles"></i>', color: 'var(--neutro)' },
+  ideia:   { label: 'Ideia',   icon: '<i class="ic i-lightbulb"></i>', color: 'var(--neutro)' },
+  nota:    { label: 'Nota',    icon: '<i class="ic i-file-text"></i>', color: 'var(--neutro)' },
+  tarefa:  { label: 'Tarefa',  icon: '<i class="ic i-circle-check"></i>', color: 'var(--neutro)' },
+  compromisso: { label: 'Compromisso', icon: '<i class="ic i-calendar"></i>', color: 'var(--apoio)' },
+  atendimento: { label: 'Atendimento', icon: '<i class="ic i-lock"></i>', color: 'var(--neutro)' },
+  pessoa: { label: 'Pessoa', icon: '<i class="ic i-user-round"></i>', color: 'var(--neutro)' },
 };
 const DAY = 86400000;
 
@@ -326,16 +340,16 @@ let query = '';
 let tudoFilter = 'todos';
 let areaFilter = localStorage.getItem('sc-area') || 'todas';
 const AREAS = {
-  igreja:   { label: 'Igreja',   icon: '⛪', tags: ['igreja'] },
-  trabalho: { label: 'Trabalho', icon: '💼', tags: ['trabalho', 'carreira'] },
-  pessoal:  { label: 'Pessoal',  icon: '🏠', tags: ['pessoal'] },
+  igreja:   { label: 'Igreja',   icon: '<i class="ic i-church"></i>', tags: ['igreja'] },
+  trabalho: { label: 'Trabalho', icon: '<i class="ic i-briefcase"></i>', tags: ['trabalho', 'carreira'] },
+  pessoal:  { label: 'Pessoal',  icon: '<i class="ic i-house"></i>', tags: ['pessoal'] },
 };
 const areaOf = (it) => { const t = it.tags || []; if (t.includes('igreja')) return 'igreja'; if (t.some((x) => AREAS.trabalho.tags.includes(x))) return 'trabalho'; return 'pessoal'; };
 const inArea = (it) => areaFilter === 'todas' || areaOf(it) === areaFilter;
 const vis = () => items.filter(inArea);
 const defaultArea = () => (areaFilter !== 'todas' ? areaFilter : localStorage.getItem('sc-last-area') || 'pessoal');
 function areaBar() {
-  return `<div class="chips areabar">${[['todas', '🌐', 'Tudo'], ...Object.entries(AREAS).map(([k, a]) => [k, a.icon, a.label])]
+  return `<div class="chips areabar">${[['todas', '<i class="ic i-layers"></i>', 'Tudo'], ...Object.entries(AREAS).map(([k, a]) => [k, a.icon, a.label])]
     .map(([k, i, l]) => `<button class="chip ${areaFilter === k ? 'on' : ''}" data-act="area" data-k="${k}">${i} ${l}</button>`).join('')}</div>`;
 }
 // garante a #tag da área na 1ª linha do texto
@@ -373,7 +387,7 @@ const relIn = (t) => {
   return `em ${h}h${r ? String(r).padStart(2, '0') : ''}`;
 };
 const rawTitle = (it) => (it.text || '').split('\n')[0].replace(/#[\p{L}\p{N}_-]+/gu, '').trim() || '(sem título)';
-const CONF_TITLE = '🔒 Atendimento confidencial';
+const CONF_TITLE = 'Atendimento confidencial';
 const titleOf = (it) => (isConf(it) && !confOpen() ? CONF_TITLE : rawTitle(it));
 const bodyOf = (it) => (it.text || '').split('\n').slice(1).join('\n').trim();
 const tagsOf = (text) => [...new Set((String(text).match(/#[\p{L}\p{N}_-]+/gu) || []).map((t) => t.slice(1).toLowerCase()))];
@@ -409,10 +423,10 @@ function rowHTML(it, opts = {}) {
   const tags = (it.tags || []).slice(0, 3).map((t) => `<span class="tag">#${esc(tagLabel(t))}</span>`).join('');
   const isTask = !!it.due && !isEv;
   const left = isTask
-    ? `<button class="check ${it.status === 'feito' ? 'done' : ''}" data-act="toggle" data-id="${it.id}" aria-label="Marcar como feito">${it.status === 'feito' ? '✓' : ''}</button>`
+    ? `<button class="check ${it.status === 'feito' ? 'done' : ''}" data-act="toggle" data-id="${it.id}" aria-label="Marcar como feito">${it.status === 'feito' ? '<i class="ic i-check"></i>' : ''}</button>`
     : `<span class="ico">${T.icon}</span>`;
   const time = it.due ? `<span class="time ${late ? 'late' : ''}">${opts.timeOnly ? hhmm(it.due) : whenLabel(it.due)}${isEv && it.fim ? '–' + hhmm(it.fim) : ''}</span>` : `<span>${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</span>`;
-  const status = it.status === 'naofiz' ? '<span>✖ não fiz</span>' : '';
+  const status = it.status === 'naofiz' ? '<span><i class="ic i-circle-x"></i> não fiz</span>' : '';
   return `<div class="row ${late ? 'late' : ''}" style="--c:${T.color}">
     ${left}
     <div class="main" data-act="open" data-id="${it.id}">
@@ -489,15 +503,15 @@ function findQuote(text, quote) {
 
 function aiHTML() {
   if (!sb || !session || !query.trim()) return '';
-  if (ai.q !== query.trim() || !ai.state) return `<button class="aibtn" data-act="ai">✨ Perguntar à IA<span style="font-weight:600;opacity:.85;font-size:13px">· entende o sentido, em qualquer idioma</span></button>`;
-  if (ai.state === 'loading') return `<div class="ai"><div class="lead">✨ IA</div><div class="txt dots">Lendo suas anotações</div></div>`;
+  if (ai.q !== query.trim() || !ai.state) return `<button class="aibtn" data-act="ai"><i class="ic i-sparkles"></i> Perguntar à IA<span style="font-weight:600;opacity:.85;font-size:var(--t2)">· entende o sentido, em qualquer idioma</span></button>`;
+  if (ai.state === 'loading') return `<div class="ai"><div class="lead"><i class="ic i-sparkles"></i> IA</div><div class="txt dots">Lendo suas anotações</div></div>`;
   if (ai.state === 'err') {
-    const m = ai.err === 'sem_chave' ? 'A IA ainda não foi ligada. Vá em ⚙️ Ajustes → 🧠 Busca inteligente.'
+    const m = ai.err === 'sem_chave' ? 'A IA ainda não foi ligada. Vá em <i class="ic i-settings"></i> Ajustes → <i class="ic i-brain"></i> Busca inteligente.'
       : ai.err === 'cota' ? 'Limite grátis do Gemini atingido agora. Tente de novo em 1 minuto.' : 'Não consegui perguntar à IA agora (' + esc(ai.err) + ').';
-    return `<div class="ai"><div class="lead">✨ IA</div><div class="txt">${m}</div><button class="mini-btn" data-act="ai">Tentar de novo</button></div>`;
+    return `<div class="ai"><div class="lead"><i class="ic i-sparkles"></i> IA</div><div class="txt">${m}</div><button class="mini-btn" data-act="ai">Tentar de novo</button></div>`;
   }
   const d = ai.data || {};
-  if (!d.achou || !d.resposta) return `<div class="ai"><div class="lead">✨ IA</div><div class="txt">Não achei isso nas suas anotações.${iaConf() ? '' : ' <small style="color:var(--muted)">(atendimentos confidenciais ficam fora da IA)</small>'}</div></div>`;
+  if (!d.achou || !d.resposta) return `<div class="ai"><div class="lead"><i class="ic i-sparkles"></i> IA</div><div class="txt">Não achei isso nas suas anotações.${iaConf() ? '' : ' <small style="color:var(--muted)">(atendimentos confidenciais ficam fora da IA)</small>'}</div></div>`;
   const cits = d.citacoes || [];
   const nums = [...new Set(cits.map((c) => c.n))];
   const txt = esc(d.resposta).replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, g) => g.split(/\s*,\s*/).map((n) => `<button class="cite" data-act="cite" data-n="${n}">${n}</button>`).join(''));
@@ -506,10 +520,10 @@ function aiHTML() {
     const T = TYPES[c.tipo] || TYPES.nota, lk = isConf({ type: c.tipo }) && !confOpen();
     return `<button class="src" style="--c:${T.color}" data-act="cite" data-n="${n}">
       <small>[${n}] ${T.icon} ${esc(it ? titleOf(it) : T.label)} · ${dayLabel(Date.parse(c.criado))}</small>
-      <q>${lk ? '🔒 desbloqueie para ver o trecho' : esc(c.trecho || '').slice(0, 400)}</q></button>`;
+      <q>${lk ? '<i class="ic i-lock"></i> desbloqueie para ver o trecho' : esc(c.trecho || '').slice(0, 400)}</q></button>`;
   }).join('');
-  return `<div class="ai"><div class="lead">✨ Resposta da IA</div><div class="txt">${txt}</div>${srcs}
-    <p class="hint" style="margin:8px 0 0">Toque numa fonte para abrir o registro no trecho citado.</p></div>`;
+  return `<div class="ai"><div class="lead"><i class="ic i-sparkles"></i> Resposta da IA</div><div class="txt">${txt}</div>${srcs}
+    <p class="hint" style="margin:var(--e2) 0 0">Toque numa fonte para abrir o registro no trecho citado.</p></div>`;
 }
 function openCite(n) {
   const c = ((ai.data || {}).citacoes || []).find((x) => String(x.n) === String(n)); if (!c) return;
@@ -544,9 +558,9 @@ async function unlockConf() {
 function unlockWithPassword() {
   if (!sb || !session) { toast('Entre na sua conta para abrir atendimentos'); return Promise.resolve(false); }
   return new Promise((res) => {
-    openSheet(`<h3>🔒 Atendimento confidencial</h3>
+    openSheet(`<h3><i class="ic i-lock"></i> Atendimento confidencial</h3>
       <p class="hint">Sem Face ID aqui (ou foi cancelado). Confirme com a senha da conta.</p>
-      <input type="password" id="cpw" autocomplete="current-password" placeholder="Senha" style="width:100%;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:16px">
+      <input type="password" id="cpw" autocomplete="current-password" placeholder="Senha" style="width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);font-size:var(--t3)">
       <button class="big" id="cok">Desbloquear</button>`, (s) => {
       onSheetClose = () => res(false);
       const go = async () => {
@@ -591,7 +605,7 @@ function renderHoje() {
   else dest = `<div class="dest"><span class="lbl">${emReuniao ? 'Reunião em andamento' : 'Tudo em dia'}</span><span class="t">${pend.length ? 'Nenhuma tarefa pendente hoje' : 'Nenhuma tarefa pendente'}</span></div>`;
 
   return `
-  <header class="top"><h1>${wd.charAt(0).toUpperCase() + wd.slice(1)}<small>${sb && session ? `<span id="hdrSync" class="syncdot ${syncState}"></span>` : ''}${dt}${doneToday.length ? ` · ✅ ${doneToday.length} feito${doneToday.length > 1 ? 's' : ''} hoje` : ''}</small></h1>
+  <header class="top"><h1>${wd.charAt(0).toUpperCase() + wd.slice(1)}<small>${sb && session ? `<span id="hdrSync" class="syncdot ${syncState}"></span>` : ''}${dt}${doneToday.length ? ` · <i class="ic i-circle-check"></i> ${doneToday.length} feito${doneToday.length > 1 ? 's' : ''} hoje` : ''}</small></h1>
 </header>
   ${areaBar()}
   <div class="resumo ${cls}">${dest}
@@ -600,13 +614,13 @@ function renderHoje() {
   ${agendaSection(ag, t0)}
   ${niverSection()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
-  <section><h2><span class="dot" style="background:var(--amber)"></span>Tarefas de hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
-  <section><h2><span class="dot" style="background:#94a3b8"></span>Atalhos</h2>
-  <button class="meetcard" data-act="msgs" style="border-left-color:#22c55e"><span style="font-size:26px">💬</span><div><b>Mensagens prontas</b><span>pedir água, avisos…</span></div></button>
-  ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}</section>
-  ${missed.length ? `<section><h2><span class="dot" style="background:#94a3b8"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
-  ${soon.length ? `<section><h2><span class="dot" style="background:var(--brand2)"></span>Próximos dias</h2>${listHTML(soon)}</section>` : ''}
-  <section><h2><span class="dot" style="background:var(--brand)"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section>`;
+  <section><h2><span class="dot"></span>Tarefas de hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
+  <section><h2><span class="dot"></span>Atalhos</h2>
+  <button class="meetcard" data-act="msgs"><span class="ico"><i class="ic i-message-circle"></i></span><div><b>Mensagens prontas</b><span>pedir água, avisos…</span></div></button>
+  ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review"><span class="ico"><i class="ic i-calendar"></i></span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}</section>
+  ${missed.length ? `<section><h2><span class="dot"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
+  ${soon.length ? `<section><h2><span class="dot"></span>Próximos dias</h2>${listHTML(soon)}</section>` : ''}
+  <section><h2><span class="dot"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section>`;
 }
 
 /* ---- busca: entende perguntas simples ---- */
@@ -682,7 +696,7 @@ function highlight(text, terms) {
 
 function answerHTML(it, P) {
   const T = TYPES[it.type] || TYPES.nota;
-  if (isConf(it) && !confOpen()) return `<div class="answer" style="--c:${T.color}"><div class="lead">${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</div><div class="h">${CONF_TITLE}</div><button class="mini-btn" data-act="open" data-id="${it.id}">🔓 Desbloquear e abrir</button></div>`;
+  if (isConf(it) && !confOpen()) return `<div class="answer" style="--c:${T.color}"><div class="lead">${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</div><div class="h">${CONF_TITLE}</div><button class="mini-btn" data-act="open" data-id="${it.id}"><i class="ic i-lock-open"></i> Desbloquear e abrir</button></div>`;
   const body = bodyOf(it) || '';
   let lines = body.split(/\n+|(?<=[.!?])\s+/).map((s) => s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
   if (lines.length > 8 && P.terms.length) {
@@ -694,15 +708,15 @@ function answerHTML(it, P) {
   return `<div class="answer" style="--c:${T.color}">
     <div class="lead">${P.isQuestion ? 'Resposta' : 'Melhor resultado'} · ${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</div>
     <div class="h">${T.icon} ${lead}: ${highlight(titleOf(it), P.terms)}</div>
-    ${lines.length ? `<div style="color:var(--muted);font-size:14px">${P.isQuestion ? 'foi falado:' : ''}</div><ul>${lines.map((l) => /^[^-].{0,30}:$/.test(l) ? `<li class="sub">${highlight(l.slice(0, -1), P.terms)}</li>` : `<li>${highlight(l, P.terms)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">(só o título foi anotado)</p>'}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">${tags}<span style="flex:1"></span><button class="mini-btn" data-act="open" data-id="${it.id}">Abrir</button></div>
+    ${lines.length ? `<div style="color:var(--muted);font-size:var(--t2)">${P.isQuestion ? 'foi falado:' : ''}</div><ul>${lines.map((l) => /^[^-].{0,30}:$/.test(l) ? `<li class="sub">${highlight(l.slice(0, -1), P.terms)}</li>` : `<li>${highlight(l, P.terms)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">(só o título foi anotado)</p>'}
+    <div style="display:flex;gap:var(--e2);flex-wrap:wrap;align-items:center;margin-top:var(--e2)">${tags}<span style="flex:1"></span><button class="mini-btn" data-act="open" data-id="${it.id}">Abrir</button></div>
   </div>`;
 }
 
 function buscarResults() {
   if (query.trim()) {
     const { P, res } = search(query);
-    if (!res.length) return `<div class="empty" style="margin-top:16px">Não achei nada para “${esc(query)}”.<br>Tente uma palavra do título ou uma #tag.</div>`;
+    if (!res.length) return `<div class="empty" style="margin-top:var(--e4)">Não achei nada para “${esc(query)}”.<br>Tente uma palavra do título ou uma #tag.</div>`;
     return answerHTML(res[0].it, P) + (res.length > 1 ? `<section><h2>Também encontrei (${res.length - 1})</h2>${listHTML(res.slice(1, 20).map((r) => r.it))}</section>` : '');
   }
   const meets = vis().filter((i) => i.type === 'reuniao').sort((a, b) => b.createdAt - a.createdAt).slice(0, 2);
@@ -721,7 +735,7 @@ function renderBuscar() {
   return `
   <header class="top"><h1>Buscar<small>Pergunte do seu jeito</small></h1></header>
   ${areaBar()}
-  <div class="searchbox"><span class="mag">🔎</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="o que foi falado na reunião…" value="${esc(query)}"></div>
+  <div class="searchbox"><span class="mag"><i class="ic i-search"></i></span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="o que foi falado na reunião…" value="${esc(query)}"></div>
   ${tags.length ? `<div class="tagcloud">${tags.map(([t, n]) => `<button class="chip" data-act="ask" data-q="#${esc(nomes[t])}">#${esc(nomes[t])} <span class="n">${n}</span></button>`).join('')}${todas.length > 6 ? `<button class="chip more" data-act="alltags" aria-expanded="${tagsAll}">${tagsAll ? 'ver menos' : `ver todas (${todas.length})`}</button>` : ''}</div>` : ''}
   <div id="aibox">${aiHTML()}</div>
   <div id="results">${buscarResults()}</div>`;
@@ -733,14 +747,14 @@ function renderTudo() {
   const sorted = [...filt].sort((a, b) => b.createdAt - a.createdAt);
   const groups = {};
   sorted.forEach((i) => { const k = sod(i.createdAt); (groups[k] = groups[k] || []).push(i); });
-  const chips = [['todos', { label: 'Tudo', icon: '🗂️', color: '#4f46e5' }], ...Object.entries(TYPES)]
+  const chips = [['todos', { label: 'Tudo', icon: '<i class="ic i-layers"></i>', color: 'var(--brand)' }], ...Object.entries(TYPES)]
     .map(([k, T]) => `<button class="chip ${tudoFilter === k ? 'on' : ''}" style="--c:${T.color}" data-act="filter" data-k="${k}">${T.icon} ${T.label}</button>`).join('');
   if (tudoFilter === 'pessoa') return renderPessoas(chips);
   return `
   <header class="top"><h1>Biblioteca<small>${base.length} registro${base.length === 1 ? '' : 's'}</small></h1></header>
   ${areaBar()}
   <div class="chips">${chips}</div>
-  ${Object.keys(groups).length ? Object.entries(groups).map(([k, arr]) => `<section><h2>${dayLabel(+k)}</h2>${listHTML(arr)}</section>`).join('') : '<div class="empty" style="margin-top:16px">Nada aqui ainda. Toque no + para capturar.</div>'}`;
+  ${Object.keys(groups).length ? Object.entries(groups).map(([k, arr]) => `<section><h2>${dayLabel(+k)}</h2>${listHTML(arr)}</section>`).join('') : '<div class="empty" style="margin-top:var(--e4)">Nada aqui ainda. Toque no + para capturar.</div>'}`;
 }
 
 function render() {
@@ -760,7 +774,7 @@ function render() {
 /* ---------- folhas ---------- */
 function openSheet(html, onMount) {
   if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); }
-  $('#sheet').innerHTML = '<div class="sheetbar"><div class="grab"></div><button class="closebtn" id="sheetClose" aria-label="Fechar">✕ Fechar</button></div>' + html;
+  $('#sheet').innerHTML = '<div class="sheetbar"><div class="grab"></div><button class="closebtn" id="sheetClose" aria-label="Fechar"><i class="ic i-x"></i> Fechar</button></div>' + html;
   $('#sheet').scrollTop = 0; // toda folha abre no topo
   $('#sheetClose').onclick = closeSheet;
   // o gesto/botão "voltar" do celular fecha a tela em vez de sair do app
@@ -797,30 +811,30 @@ function openCapture(type = 'nota', pre = null) {
   openSheet(`
     <h3>Capturar</h3>
     <div class="chips" id="types">${Object.entries(TYPES).map(([k, T]) => `<button class="chip ${k === sel ? 'on' : ''}" style="--c:${T.color}" data-k="${k}">${T.icon} ${T.label}</button>`).join('')}</div>
-    <div class="chips" id="areas" style="margin-top:8px">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
-    ${SR ? '<button class="micbtn" id="mic" type="button">🎙️ Falar</button>' : ''}
-    <button class="micbtn" id="anexo" type="button" style="margin-right:6px">📎 Anexar</button><input type="file" id="anexoFile" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    <div class="chips" id="areas" style="margin-top:var(--e2)">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    ${SR ? '<button class="micbtn" id="mic" type="button"><i class="ic i-mic"></i> Falar</button>' : ''}
+    <button class="micbtn" id="anexo" type="button" style="margin-right:var(--e2)"><i class="ic i-paperclip"></i> Anexar</button><input type="file" id="anexoFile" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
     <textarea class="cap" id="txt" placeholder="1ª linha = título. Depois, os detalhes.\nUse #tags, ex.: #trabalho #mba"></textarea>
     <button class="whenhint hidden" id="whenHint" type="button"></button>
     ${recentTags.length ? `<div class="chips" id="rtags">${recentTags.map((t) => `<button class="chip" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="remind">
-      <label style="display:flex;align-items:center;gap:10px;font-weight:700"><input type="checkbox" id="rem" style="width:22px;height:22px"> ⏰ Lembrar em…</label>
+      <label style="display:flex;align-items:center;gap:var(--e3);font-weight:700"><input type="checkbox" id="rem" style="width:22px;height:22px"> <span id="remLbl"><i class="ic i-alarm-clock"></i> Lembrar em…</span></label>
       <div id="remBox" class="hidden">
         <div class="chips">${qt.map(([l, t]) => `<button class="chip" data-t="${t}">${l}</button>`).join('')}</div>
         <input type="datetime-local" id="dt">
-        <div id="evBox" class="hidden" style="margin-top:8px">
-          <div class="chips" id="durs">${[[30, '30 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']].map(([m, l]) => `<button class="chip ${m === 60 ? 'on' : ''}" data-m="${m}">⏱ ${l}</button>`).join('')}</div>
-          <input type="text" id="local" placeholder="📍 Local ou link (opcional)" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:8px">
+        <div id="evBox" class="hidden" style="margin-top:var(--e2)">
+          <div class="chips" id="durs">${[[30, '30 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']].map(([m, l]) => `<button class="chip ${m === 60 ? 'on' : ''}" data-m="${m}"><i class="ic i-timer"></i> ${l}</button>`).join('')}</div>
+          <input type="text" id="local" placeholder="Local ou link (opcional)" style="width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e2)">
         </div>
       </div>
     </div>
     <button class="big" id="save">Salvar</button>
-    <p class="hint" style="text-align:center;margin-top:8px">Ctrl/⌘ + Enter também salva</p>`, (s) => {
+    <p class="hint" style="text-align:center;margin-top:var(--e2)">Ctrl/⌘ + Enter também salva</p>`, (s) => {
     const txt = $('#txt', s), rem = $('#rem', s), box = $('#remBox', s), dt = $('#dt', s);
     $('#anexo', s).onclick = () => $('#anexoFile', s).click();
     $('#anexoFile', s).onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      const b = $('#anexo', s); b.disabled = true; b.textContent = '⏳ Lendo…';
+      const b = $('#anexo', s); b.disabled = true; b.innerHTML = '<i class="ic i-hourglass"></i> Lendo…';
       try {
         let t = (await textoDoArquivo(f)).trim();
         if (!t) throw new Error(/\.pdf$/i.test(f.name) ? 'esse PDF não tem texto (parece escaneado/foto)' : 'arquivo vazio');
@@ -830,19 +844,19 @@ function openCapture(type = 'nota', pre = null) {
         const bloco = t + corte + '\n\nFonte: arquivo ' + f.name;
         txt.value = txt.value.trim() ? txt.value.trim() + '\n\n' + bloco : nome + '\n\n' + bloco;
         txt.dispatchEvent(new Event('input')); txt.scrollTop = 0;
-        toast('📎 ' + f.name + ': ' + t.length.toLocaleString('pt-BR') + ' caracteres. Confira e salve.');
+        toast('' + f.name + ': ' + t.length.toLocaleString('pt-BR') + ' caracteres. Confira e salve.');
       } catch (err) { toast('Não consegui ler o arquivo: ' + (err.message || err)); }
-      finally { b.disabled = false; b.textContent = '📎 Anexar'; }
+      finally { b.disabled = false; b.innerHTML = '<i class="ic i-paperclip"></i> Anexar'; }
     };
-    if (pre && pre.text) { txt.value = pre.text; const v = document.createElement('p'); v.className = 'hint'; v.textContent = '🧠 Veio do botão “Mandar pro Cérebro”. Confira e salve.'; txt.before(v); }
+    if (pre && pre.text) { txt.value = pre.text; const v = document.createElement('p'); v.className = 'hint'; v.innerHTML = '<i class="ic i-brain"></i> Veio do botão “Mandar pro Cérebro”. Confira e salve.'; txt.before(v); }
     const setRem = (on) => { rem.checked = on; box.classList.toggle('hidden', !on); };
     const setDue = (t) => { due = t; dt.value = toLocalInput(t); s.querySelectorAll('#remBox .chip[data-t]').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); };
     let dur = 60;
-    const remLbl = rem.parentElement;
+    const remLbl = $('#remLbl', s);
     const setKind = () => {
       const ev = sel === 'compromisso';
       $('#evBox', s).classList.toggle('hidden', !ev);
-      remLbl.lastChild.textContent = ev ? ' 📅 Quando?' : ' ⏰ Lembrar em…';
+      remLbl.innerHTML = ev ? '<i class="ic i-calendar"></i> Quando?' : '<i class="ic i-alarm-clock"></i> Lembrar em…';
     };
     $('#durs', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; dur = +b.dataset.m; s.querySelectorAll('#durs .chip').forEach((c) => c.classList.toggle('on', c === b)); };
     if (sel === 'tarefa' || sel === 'compromisso') { setRem(true); setDue(qt[0][1]); }
@@ -876,21 +890,21 @@ function openCapture(type = 'nota', pre = null) {
       await dbPut(it); askPersist();
       if (it.due) scheduleTrigger(it);
       closeSheet(); await refresh();
-      toast(it.due ? `Salvo · aviso ${whenLabel(it.due)}` : 'Salvo ✓');
+      toast(it.due ? `Salvo · aviso ${whenLabel(it.due)}` : 'Salvo');
       if (it.due && 'Notification' in window && Notification.permission === 'default') setTimeout(() => toast('Quer ser avisado no celular?', 'Ativar avisos', enableNotifs), 2600);
     };
     $('#save', s).onclick = save;
     txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); });
     // secretária: entende "amanhã às 10", "sexta 14h", "dia 20/12"…
     const hint = $('#whenHint', s); let found = null, applied = false, manual = false;
-    const applyFound = () => { if (!found) return; setRem(true); setDue(found.due); applied = true; hint.classList.add('on'); hint.textContent = `✅ Lembrete: ${found.label}`; };
+    const applyFound = () => { if (!found) return; setRem(true); setDue(found.due); applied = true; hint.classList.add('on'); hint.innerHTML = `<i class="ic i-circle-check"></i> Lembrete: ${esc(found.label)}`; };
     const detect = () => {
       found = window.parseWhen ? window.parseWhen(txt.value) : null;
       if (!found) { hint.classList.add('hidden'); if (applied && !manual) { setRem(false); due = null; } applied = false; return; }
       hint.classList.remove('hidden');
-      if (manual) { hint.classList.remove('on'); hint.textContent = `⏰ Entendi “${found.label}” — usar?`; return; }
+      if (manual) { hint.classList.remove('on'); hint.innerHTML = `<i class="ic i-alarm-clock"></i> Entendi “${esc(found.label)}” — usar?`; return; }
       if (sel === 'tarefa' || sel === 'compromisso' || applied) applyFound();
-      else { hint.classList.remove('on'); hint.textContent = `⏰ Lembrar ${found.label}?`; }
+      else { hint.classList.remove('on'); hint.innerHTML = `<i class="ic i-alarm-clock"></i> Lembrar ${esc(found.label)}?`; }
     };
     hint.onclick = () => { manual = false; applyFound(); };
     txt.addEventListener('input', () => { clearTimeout(detect.t); detect.t = setTimeout(detect, 300); });
@@ -905,9 +919,9 @@ function openCapture(type = 'nota', pre = null) {
         rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
         const base = txt.value.trim() ? txt.value.trimEnd() + ' ' : '';
         rec.onresult = (e) => { txt.value = base + [...e.results].map((r) => r[0].transcript).join(' '); detect(); };
-        rec.onend = () => { rec = null; mic.classList.remove('rec'); mic.textContent = '🎙️ Falar'; detect(); txt.focus(); };
-        rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Permita o microfone, ou use o 🎙️ do teclado'); };
-        mic.classList.add('rec'); mic.textContent = '■ Parar'; rec.start();
+        rec.onend = () => { rec = null; mic.classList.remove('rec'); mic.innerHTML = '<i class="ic i-mic"></i> Falar'; detect(); txt.focus(); };
+        rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Permita o microfone, ou use o do teclado'); };
+        mic.classList.add('rec'); mic.innerHTML = '<i class="ic i-square"></i> Parar'; rec.start();
       };
     }
     setTimeout(() => txt.focus(), 250);
@@ -932,17 +946,17 @@ function agendaSection(ag, t0) {
   const icon = (a) => (AREAS[a] || {}).icon || '';
   const rows = ag.map((e, k) => {
     const past = e.fim <= now, cur = !e.diaTodo && e.inicio <= now && e.fim > now;
-    const hr = e.diaTodo ? 'Dia todo' : `${hhmm(e.inicio)}<small>${hhmm(e.fim)}</small>${cur ? '<span class="agora" style="margin:4px 0 0">AGORA</span>' : ''}`;
-    return `<button class="ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" style="--c:${esc(e.cor || '#0ea5e9')}" data-act="ev" data-k="${k}">
+    const hr = e.diaTodo ? 'Dia todo' : `${hhmm(e.inicio)}<small>${hhmm(e.fim)}</small>${cur ? '<span class="agora" style="margin:var(--e1) 0 0">AGORA</span>' : ''}`;
+    return `<button class="ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" style="--c:${esc(e.cor || 'var(--apoio)')}" data-act="ev" data-k="${k}">
       <div class="hr">${hr}</div>
-      <div class="tt"><b>${esc(e.titulo)}</b><span>${icon(e.area)} ${esc(e.calNome || '')}${e.local ? ' · 📍 ' + esc(e.local) : ''}</span></div>${past ? '<span class="fim">encerrado</span>' : ''}</button>`;
+      <div class="tt"><b>${esc(e.titulo)}</b><span>${icon(e.area)} ${esc(e.calNome || '')}${e.local ? ' · <i class="ic i-map-pin"></i> ' + esc(e.local) : ''}</span></div>${past ? '<span class="fim">encerrado</span>' : ''}</button>`;
   }).join('');
   const hasCals = (agenda.events || []).length || agenda.fetchedAt;
   const empty = hasCals || ag.length ? '<div class="empty">Nada na agenda hoje.</div>'
-    : '<div class="empty">Conecte suas agendas (Google, Teams) em <b>Ajustes</b> — ou crie um 📅 Compromisso no +.</div>';
-  return `<section><h2><span class="dot" style="background:#0ea5e9"></span>Agenda de hoje${amanha ? `<span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0">amanhã: ${amanha} evento${amanha > 1 ? 's' : ''}</span>` : ''}</h2>
+    : '<div class="empty">Conecte suas agendas (Google, Teams) em <b>Ajustes</b> — ou crie um <i class="ic i-calendar"></i> Compromisso no +.</div>';
+  return `<section><h2><span class="dot" style="background:var(--apoio)"></span>Agenda de hoje${amanha ? `<span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0">amanhã: ${amanha} evento${amanha > 1 ? 's' : ''}</span>` : ''}</h2>
     ${ag.length ? `<div class="list">${rows}</div>` : empty}
-    ${agenda.erros && agenda.erros.length ? `<p class="hint">⚠️ Não consegui ler: ${agenda.erros.map((x) => esc(x.cal)).join(', ')}</p>` : ''}</section>`;
+    ${agenda.erros && agenda.erros.length ? `<p class="hint"><i class="ic i-triangle-alert"></i> Não consegui ler: ${agenda.erros.map((x) => esc(x.cal)).join(', ')}</p>` : ''}</section>`;
 }
 async function loadAgenda(force) {
   if (!sb || !session || !navigator.onLine) return;
@@ -970,12 +984,12 @@ function calLink(kind, it) {
 function openEvent(e) {
   if (e.own) return openItem(e.own);
   const quando = e.diaTodo ? `${dayLabel(e.inicio)} · dia todo` : `${dayLabel(e.inicio)} · ${hhmm(e.inicio)}–${hhmm(e.fim)}`;
-  openSheet(`<h3>📅 ${esc(e.titulo)}</h3>
-    <p style="font-size:17px;font-weight:700;margin:0 0 6px">${quando}</p>
-    ${e.local ? `<p class="hint" style="font-size:15px">📍 ${/^https?:/.test(e.local) ? `<a href="${esc(e.local)}" target="_blank" rel="noopener">${esc(e.local)}</a>` : esc(e.local)}</p>` : ''}
+  openSheet(`<h3><i class="ic i-calendar"></i> ${esc(e.titulo)}</h3>
+    <p style="font-size:var(--t3);font-weight:700;margin:0 0 var(--e2)">${quando}</p>
+    ${e.local ? `<p class="hint" style="font-size:var(--t2)"><i class="ic i-map-pin"></i> ${/^https?:/.test(e.local) ? `<a href="${esc(e.local)}" target="_blank" rel="noopener">${esc(e.local)}</a>` : esc(e.local)}</p>` : ''}
     <p class="hint">${(AREAS[e.area] || {}).icon || ''} ${esc(e.calNome || '')} · vem da sua agenda (só leitura)</p>
-    <button class="big" id="evAta">📝 Fazer a ata desta reunião</button>
-    <button class="big ghost" id="evTask">✅ Criar tarefa ligada a isto</button>`, (s) => {
+    <button class="big" id="evAta"><i class="ic i-notebook-pen"></i> Fazer a ata desta reunião</button>
+    <button class="big ghost" id="evTask"><i class="ic i-circle-check"></i> Criar tarefa ligada a isto</button>`, (s) => {
     $('#evAta', s).onclick = () => {
       closeSheet();
       const d = loadDraft();
@@ -997,7 +1011,7 @@ async function moveToTomorrow(ids) {
     await dbPut(it); scheduleTrigger(it); n++;
   }
   await refresh();
-  toast(n ? `➡️ ${n} passad${n > 1 ? 'as' : 'a'} para amanhã` : 'Nada para mover');
+  toast(n ? `${n} passad${n > 1 ? 'as' : 'a'} para amanhã` : 'Nada para mover');
 }
 
 function openReview() {
@@ -1011,18 +1025,18 @@ function openReview() {
   const reun = v.filter((i) => i.type === 'reuniao' && i.createdAt >= t0 - 7 * DAY).sort((a, b) => b.createdAt - a.createdAt);
   const feitos = v.filter((i) => i.status === 'feito' && i.doneAt >= t0 - 7 * DAY).length;
   const sec = (title, arr, extra = '') => arr.length ? `<section><h2>${title} (${arr.length})</h2>${extra}${listHTML(arr.slice(0, 12))}</section>` : '';
-  openSheet(`<h3>📅 Revisão da semana</h3>
-    <p class="hint">${feitos ? `✅ Você concluiu <b>${feitos}</b> coisa${feitos > 1 ? 's' : ''} nos últimos 7 dias. ` : ''}Passe por cada bloco: reagende, conclua ou apague. Leva uns 5 minutos.</p>
-    ${sec('⚠️ Atrasadas', late, `<button class="big ghost" id="lateTomorrow" style="margin:0 0 8px">➡️ Passar todas para amanhã</button>`)}
-    ${sec('✖ Não fiz', naofiz, `<button class="big ghost" id="nfTomorrow" style="margin:0 0 8px">➡️ Reagendar todas para amanhã</button>`)}
-    ${sec('📣 Para cobrar', cobrar)}
-    ${sec('📌 Próximos 7 dias', prox)}
-    ${sec('👥 Reuniões da semana', reun)}
-    ${!late.length && !naofiz.length && !prox.length && !reun.length ? '<div class="empty">Semana tranquila — nada pendente. 🎉</div>' : ''}
-    <button class="big" id="doneReview" style="margin-top:16px">Concluir revisão</button>`, (s) => {
+  openSheet(`<h3><i class="ic i-calendar"></i> Revisão da semana</h3>
+    <p class="hint">${feitos ? `<i class="ic i-circle-check"></i> Você concluiu <b>${feitos}</b> coisa${feitos > 1 ? 's' : ''} nos últimos 7 dias. ` : ''}Passe por cada bloco: reagende, conclua ou apague. Leva uns 5 minutos.</p>
+    ${sec('<i class="ic i-triangle-alert"></i> Atrasadas', late, `<button class="big ghost" id="lateTomorrow" style="margin:0 0 var(--e2)"><i class="ic i-arrow-right"></i> Passar todas para amanhã</button>`)}
+    ${sec('<i class="ic i-circle-x"></i> Não fiz', naofiz, `<button class="big ghost" id="nfTomorrow" style="margin:0 0 var(--e2)"><i class="ic i-arrow-right"></i> Reagendar todas para amanhã</button>`)}
+    ${sec('<i class="ic i-megaphone"></i> Para cobrar', cobrar)}
+    ${sec('<i class="ic i-pin"></i> Próximos 7 dias', prox)}
+    ${sec('<i class="ic i-users"></i> Reuniões da semana', reun)}
+    ${!late.length && !naofiz.length && !prox.length && !reun.length ? '<div class="empty">Semana tranquila — nada pendente. <i class="ic i-party-popper"></i></div>' : ''}
+    <button class="big" id="doneReview" style="margin-top:var(--e4)">Concluir revisão</button>`, (s) => {
     const lt = $('#lateTomorrow', s); if (lt) lt.onclick = () => { closeSheet(); moveToTomorrow(late.map((i) => i.id)); };
     const nf = $('#nfTomorrow', s); if (nf) nf.onclick = () => { closeSheet(); moveToTomorrow(naofiz.map((i) => i.id)); };
-    $('#doneReview', s).onclick = () => { localStorage.setItem('sc-last-review', Date.now()); closeSheet(); render(); toast('Revisão feita ✓ Boa semana!'); };
+    $('#doneReview', s).onclick = () => { localStorage.setItem('sc-last-review', Date.now()); closeSheet(); render(); toast('Revisão feita Boa semana!'); };
   });
 }
 
@@ -1040,10 +1054,10 @@ const newTask = () => ({ quem: '', oque: '', ate: '', modo: 'minha' });
 
 function meetingCard() {
   const d = loadDraft();
-  if (d && ataEsquecida(d)) return `<div class="meetcard ask"><span style="font-size:26px">📝</span><div><b>Ainda em andamento?</b><span>${esc(d.titulo || 'Reunião sem título')} · desde ${whenLabel(d.inicio).toLowerCase()}</span></div>
+  if (d && ataEsquecida(d)) return `<div class="meetcard ask aberta"><span class="ico"><i class="ic i-notebook-pen"></i></span><div><b>Ainda em andamento?</b><span>${esc(d.titulo || 'Reunião sem título')} · desde ${whenLabel(d.inicio).toLowerCase()}</span></div>
     <div class="acts"><button data-act="ata-continuar">Continuar</button><button class="pri" data-act="ata-encerrar">Encerrar</button></div></div>`;
-  if (d) return `<button class="meetcard" data-act="meeting"><span style="font-size:26px">📝</span><div><b>Reunião em andamento</b><span>${esc(d.titulo || 'Sem título')} · desde ${whenLabel(d.inicio).toLowerCase()} · toque para continuar</span></div></button>`;
-  return `<button class="meetcard" data-act="meeting" style="border-left-color:var(--line)"><span style="font-size:26px">👥</span><div><b>Nova reunião</b><span>Pauta, decisões e tarefas — a ata sai pronta</span></div></button>`;
+  if (d) return `<button class="meetcard aberta" data-act="meeting"><span class="ico"><i class="ic i-notebook-pen"></i></span><div><b>Reunião em andamento</b><span>${esc(d.titulo || 'Sem título')} · desde ${whenLabel(d.inicio).toLowerCase()} · toque para continuar</span></div></button>`;
+  return `<button class="meetcard" data-act="meeting"><span class="ico"><i class="ic i-users"></i></span><div><b>Nova reunião</b><span>Pauta, decisões e tarefas — a ata sai pronta</span></div></button>`;
 }
 
 function ataText(d, { forShare = false } = {}) {
@@ -1075,24 +1089,24 @@ function openMeeting(prefill) {
       <input type="text" data-f="quem" placeholder="Quem (vazio = eu)" value="${esc(t.quem)}">
       <input type="date" data-f="ate" value="${esc(t.ate)}">
       <select data-f="modo" class="full">
-        <option value="minha" ${t.modo === 'minha' ? 'selected' : ''}>⏰ É minha — me lembrar no dia</option>
-        <option value="cobrar" ${t.modo === 'cobrar' ? 'selected' : ''}>📣 É de outra pessoa — me lembrar de cobrar</option>
-        <option value="registro" ${t.modo === 'registro' ? 'selected' : ''}>📝 Só registrar na ata</option>
+        <option value="minha" ${t.modo === 'minha' ? 'selected' : ''}>É minha — me lembrar no dia</option>
+        <option value="cobrar" ${t.modo === 'cobrar' ? 'selected' : ''}>É de outra pessoa — me lembrar de cobrar</option>
+        <option value="registro" ${t.modo === 'registro' ? 'selected' : ''}>Só registrar na ata</option>
       </select></div>`;
   openSheet(`<div class="mt">
-    <h3>👥 Reunião ${d.transcricao ? `<span class="timer">${ddmm(d.inicio)} ${hhmm(d.inicio)}</span>` : `<span class="timer" id="tm">⏱ ${Math.round((Date.now() - d.inicio) / 60000)} min</span>`}</h3>
+    <h3><i class="ic i-users"></i> Reunião ${d.transcricao ? `<span class="timer">${ddmm(d.inicio)} ${hhmm(d.inicio)}</span>` : `<span class="timer" id="tm"><i class="ic i-timer"></i> ${Math.round((Date.now() - d.inicio) / 60000)} min</span>`}</h3>
     <div class="chips" id="areas">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === d.area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
-    ${d.transcricao ? `<div class="quote" style="font-style:normal"><small>📄 Transcrição anexada${d.fonte ? ' · ' + esc(d.fonte) : ''}</small>${d.transcricao.length.toLocaleString('pt-BR')} caracteres — vai junto na ata e entra na busca.</div>` : '<button class="big ghost" id="impTr" style="margin-top:4px">📄 Importar transcrição (Heelix, Whisper…)</button>'}
+    ${d.transcricao ? `<div class="quote" style="font-style:normal"><small><i class="ic i-file-text"></i> Transcrição anexada${d.fonte ? ' · ' + esc(d.fonte) : ''}</small>${d.transcricao.length.toLocaleString('pt-BR')} caracteres — vai junto na ata e entra na busca.</div>` : '<button class="big ghost" id="impTr" style="margin-top:var(--e1)"><i class="ic i-file-text"></i> Importar transcrição (Heelix, Whisper…)</button>'}
     <h4>Título</h4><input type="text" data-f="titulo" placeholder="Reunião Liderança ${ddmm(d.inicio)}" value="${esc(d.titulo)}">
     <h4>Presentes</h4><input type="text" data-f="presentes" placeholder="Nomes separados por vírgula" value="${esc(d.presentes)}">
-    ${d.resumo !== undefined && d.resumo !== '' ? `<h4>📋 Resumo</h4><textarea data-f="resumo">${esc(d.resumo)}</textarea>` : ''}
+    ${d.resumo !== undefined && d.resumo !== '' ? `<h4><i class="ic i-clipboard-list"></i> Resumo</h4><textarea data-f="resumo">${esc(d.resumo)}</textarea>` : ''}
     <h4>Pauta</h4><textarea data-f="pauta" placeholder="Um item por linha — escreva antes da reunião">${esc(d.pauta)}</textarea>
-    <h4>✅ Decisões</h4><textarea data-f="decisoes" placeholder="O que foi decidido (um por linha)">${esc(d.decisoes)}</textarea>
-    <h4>📌 Tarefas</h4><div id="tasks">${d.tarefas.map(taskHTML).join('')}</div>
-    <button class="big ghost" id="addTask" style="margin-top:0">+ Tarefa</button>
-    <h4>⏳ Pendências / próxima reunião</h4><textarea data-f="pendencias" placeholder="O que ficou para depois">${esc(d.pendencias)}</textarea>
+    <h4><i class="ic i-circle-check"></i> Decisões</h4><textarea data-f="decisoes" placeholder="O que foi decidido (um por linha)">${esc(d.decisoes)}</textarea>
+    <h4><i class="ic i-pin"></i> Tarefas</h4><div id="tasks">${d.tarefas.map(taskHTML).join('')}</div>
+    <button class="big ghost" id="addTask" style="margin-top:0"><i class="ic i-plus"></i> Tarefa</button>
+    <h4><i class="ic i-hourglass"></i> Pendências / próxima reunião</h4><textarea data-f="pendencias" placeholder="O que ficou para depois">${esc(d.pendencias)}</textarea>
     <button class="big" id="saveAta">Salvar ata</button>
-    <div class="row2"><button class="big ghost" id="shareAta">📤 Enviar ata</button><button class="big ghost" id="closeAta">Continuar depois</button></div>
+    <div class="row2"><button class="big ghost" id="shareAta"><i class="ic i-send"></i> Enviar ata</button><button class="big ghost" id="closeAta">Continuar depois</button></div>
     <button class="linkbtn" id="dropAta" style="color:var(--red);font-weight:600">Descartar rascunho</button>
     <p class="hint" style="text-align:center">O rascunho fica salvo enquanto você escreve.</p></div>`, (s) => {
     const sync = () => {
@@ -1115,7 +1129,7 @@ function openMeeting(prefill) {
     });
     $('#areas', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; d.area = b.dataset.k; s.querySelectorAll('#areas .chip').forEach((c) => c.classList.toggle('on', c === b)); saveDraft(d); };
     $('#addTask', s).onclick = () => { sync(); d.tarefas.push(newTask()); $('#tasks', s).insertAdjacentHTML('beforeend', taskHTML(newTask(), d.tarefas.length - 1)); saveDraft(d); s.querySelector('.task:last-child input').focus(); };
-    const tick = setInterval(() => { const el = $('#tm'); if (!el) return clearInterval(tick); el.textContent = `⏱ ${Math.round((Date.now() - d.inicio) / 60000)} min`; }, 30000);
+    const tick = setInterval(() => { const el = $('#tm'); if (!el) return clearInterval(tick); el.innerHTML = `<i class="ic i-timer"></i> ${Math.round((Date.now() - d.inicio) / 60000)} min`; }, 30000);
     $('#closeAta', s).onclick = () => { sync(); closeSheet(); render(); toast('Rascunho guardado — continue pela tela Hoje'); };
     $('#dropAta', s).onclick = () => { if (!confirm('Descartar este rascunho de reunião?')) return; clearDraft(); closeSheet(); render(); };
     $('#shareAta', s).onclick = async () => {
@@ -1143,7 +1157,7 @@ function openMeeting(prefill) {
       }
       localStorage.setItem('sc-last-area', area);
       clearDraft(); askPersist(); closeSheet(); await refresh();
-      toast(`Ata salva ✓${n ? ` · ${n} lembrete${n > 1 ? 's' : ''} criado${n > 1 ? 's' : ''}` : ''}`, '📤 Enviar', async () => {
+      toast(`Ata salva${n ? ` · ${n} lembrete${n > 1 ? 's' : ''} criado${n > 1 ? 's' : ''}` : ''}`, 'Enviar', async () => {
         const txt = ataText(d, { forShare: true });
         try { if (navigator.share) return await navigator.share({ title: d.titulo, text: txt }); await navigator.clipboard.writeText(txt); toast('Ata copiada'); } catch (e) {}
       });
@@ -1200,14 +1214,14 @@ function parseTranscript(raw, name = '') {
 function openTranscript() {
   let raw = '', fonte = '', area = (loadDraft() || {}).area || defaultArea(), quando = Date.now();
   openSheet(`<div class="mt">
-    <h3>📄 Transcrição → ata</h3>
+    <h3><i class="ic i-file-text"></i> Transcrição → ata</h3>
     <p class="hint">Arquivo do Heelix, Whisper, Teams/Meet (.txt, .md, .srt, .vtt, .json) — ou cole o texto. A IA monta resumo, decisões e tarefas com prazo; a transcrição completa fica guardada na ata.</p>
-    <label class="drop" id="drop">📂 Escolher arquivo<br><small style="font-weight:400">ou arraste aqui</small><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.json,text/*,application/json" class="hidden"></label>
+    <label class="drop" id="drop"><i class="ic i-folder-open"></i> Escolher arquivo<br><small style="font-weight:400">ou arraste aqui</small><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.json,text/*,application/json" class="hidden"></label>
     <textarea id="trTxt" placeholder="…ou cole a transcrição aqui" style="min-height:140px"></textarea>
     <h4>Quando foi a reunião?</h4><input type="datetime-local" id="trWhen" value="${toLocalInput(quando)}">
     <h4>Título (opcional)</h4><input type="text" id="trTit" placeholder="A IA sugere se ficar vazio">
-    <div class="chips" id="areas" style="margin-top:8px">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
-    <button class="big" id="trIA">✨ Montar ata com IA</button>
+    <div class="chips" id="areas" style="margin-top:var(--e2)">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+    <button class="big" id="trIA"><i class="ic i-sparkles"></i> Montar ata com IA</button>
     <button class="big ghost" id="trRaw">Só anexar a transcrição (sem IA)</button>
     <p class="hint" id="trInfo" style="text-align:center"></p></div>`, (s) => {
     const ta = $('#trTxt', s), info = $('#trInfo', s), file = $('#trFile', s);
@@ -1240,7 +1254,7 @@ function openTranscript() {
     $('#trIA', s).onclick = async () => {
       const { t, inicio, titulo } = base(); if (t.length < 40) { toast('Escolha o arquivo ou cole o texto'); return; }
       if (!session || !navigator.onLine) { toast('A IA precisa de internet e login — use “Só anexar”'); return; }
-      const b = $('#trIA', s); b.disabled = true; b.textContent = '✨ Lendo a reunião… (até 1 min)';
+      const b = $('#trIA', s); b.disabled = true; b.innerHTML = '<i class="ic i-sparkles"></i> Lendo a reunião… (até 1 min)';
       try {
         const r = await callIA('ata', { transcricao: t, data: new Date(inicio).toISOString(), titulo });
         const L = (a) => (a || []).join('\n');
@@ -1250,9 +1264,9 @@ function openTranscript() {
           tarefas: (r.tarefas || []).length ? r.tarefas.map((x) => ({ oque: x.oque || '', quem: x.quem || '', ate: /^\d{4}-\d{2}-\d{2}$/.test(x.ate || '') ? x.ate : '',
             modo: x.quem && !/^(eu|marcos|pr\.? marcos|pastor marcos)$/i.test(x.quem.trim()) ? 'cobrar' : 'minha' })) : [newTask()],
         });
-        toast('Ata montada ✓ — confira e toque em “Salvar ata”');
+        toast('Ata montada — confira e toque em “Salvar ata”');
       } catch (e) {
-        b.disabled = false; b.textContent = '✨ Montar ata com IA';
+        b.disabled = false; b.innerHTML = '<i class="ic i-sparkles"></i> Montar ata com IA';
         toast(e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente' : e.message === 'cota' ? 'Limite do Gemini — tente em 1 min' : 'Não consegui: ' + e.message);
       }
     };
@@ -1270,24 +1284,24 @@ async function openItem(id, opts = {}) {
     <h3>${(TYPES[it.type] || TYPES.nota).icon} Editar</h3>
     <div class="chips" id="types">${Object.entries(TYPES).map(([k, T]) => `<button class="chip ${k === sel ? 'on' : ''}" style="--c:${T.color}" data-k="${k}">${T.icon} ${T.label}</button>`).join('')}</div>
     <textarea class="cap" id="txt">${esc(it.text)}</textarea>
-    <p class="hint">Criado ${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}${it.status === 'feito' ? ' · ✅ feito' : it.status === 'naofiz' ? ' · ✖ não fiz' : ''}</p>
-    <div class="remind"><b>${it.type === 'compromisso' ? '📅 Quando' : '⏰ Lembrete'}</b><input type="datetime-local" id="dt" value="${it.due ? toLocalInput(it.due) : ''}"></div>
-    ${it.due && it.type !== 'compromisso' ? `<div class="ans" style="margin:10px 0">
-      <button class="a-done" data-r="feito"><span class="e">✅</span>Feito</button>
-      <button class="a-snz" data-r="adiar"><span class="e">⏳</span>Adiar</button>
-      <button class="a-no" data-r="naofiz"><span class="e">✖</span>Não fiz</button></div>` : ''}
+    <p class="hint">Criado ${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}${it.status === 'feito' ? ' · <i class="ic i-circle-check"></i> feito' : it.status === 'naofiz' ? ' · <i class="ic i-circle-x"></i> não fiz' : ''}</p>
+    <div class="remind"><b>${it.type === 'compromisso' ? '<i class="ic i-calendar"></i> Quando' : '<i class="ic i-alarm-clock"></i> Lembrete'}</b><input type="datetime-local" id="dt" value="${it.due ? toLocalInput(it.due) : ''}"></div>
+    ${it.due && it.type !== 'compromisso' ? `<div class="ans" style="margin:var(--e3) 0">
+      <button class="a-done" data-r="feito"><span class="e"><i class="ic i-circle-check"></i></span>Feito</button>
+      <button class="a-snz" data-r="adiar"><span class="e"><i class="ic i-hourglass"></i></span>Adiar</button>
+      <button class="a-no" data-r="naofiz"><span class="e"><i class="ic i-circle-x"></i></span>Não fiz</button></div>` : ''}
     <button class="big" id="save">Salvar</button>
-    <button class="big ghost" id="fin" style="margin-top:10px">💸 Lançar no Finanças<span id="finV">${valorDe(it) ? ' · ' + fmtBRL(valorDe(it)) : ''}</span></button>
-    ${it.due ? `<p class="hint" style="margin:12px 2px 0">Mandar para a agenda:</p>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-      <button class="big ghost" data-cal="google" style="font-size:14px;padding:12px 4px">Google</button>
-      <button class="big ghost" data-cal="outlook" style="font-size:14px;padding:12px 4px">Outlook/Teams</button>
-      <button class="big ghost" id="ics" style="font-size:14px;padding:12px 4px">Arquivo .ics</button></div>` : ''}
+    <button class="big ghost" id="fin" style="margin-top:var(--e3)"><i class="ic i-banknote"></i> Lançar no Finanças<span id="finV">${valorDe(it) ? ' · ' + fmtBRL(valorDe(it)) : ''}</span></button>
+    ${it.due ? `<p class="hint" style="margin:var(--e3) 2px 0">Mandar para a agenda:</p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e2)">
+      <button class="big ghost" data-cal="google" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Google</button>
+      <button class="big ghost" data-cal="outlook" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Outlook/Teams</button>
+      <button class="big ghost" id="ics" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Arquivo .ics</button></div>` : ''}
     <button class="big danger" id="del">Excluir</button>`, (s) => {
     if (opts.trecho) {
       const ta = $('#txt', s), pos = findQuote(it.text, opts.trecho);
       const box = document.createElement('div'); box.className = 'quote';
-      box.innerHTML = `<small>📌 Trecho citado</small>${esc(pos ? it.text.slice(pos[0], pos[1]) : opts.trecho)}`;
+      box.innerHTML = `<small><i class="ic i-pin"></i> Trecho citado</small>${esc(pos ? it.text.slice(pos[0], pos[1]) : opts.trecho)}`;
       ta.before(box);
       if (pos) setTimeout(() => {
         try { ta.setSelectionRange(pos[0], pos[1]); } catch (e) {}
@@ -1306,7 +1320,7 @@ async function openItem(id, opts = {}) {
       Object.assign(it, { text, type: sel, tags: tagsOf(text), due: nd, updatedAt: Date.now() });
       if (!nd) it.status = null;
       else if (changedDue) { it.status = 'pendente'; it.notified = false; scheduleTrigger(it); }
-      await dbPut(it); closeSheet(); refresh(); toast('Atualizado ✓');
+      await dbPut(it); closeSheet(); refresh(); toast('Atualizado');
     };
     $('#del', s).onclick = async () => {
       const copy = { ...it };
@@ -1357,13 +1371,13 @@ function ofertaFin(it, prev) {
   const v = valorDe(it);
   $('#toast').classList.remove('show'); // o "Desfazer" fica dentro da folha, para não cobrir os botões
   openSheet(`<div class="checkin">
-    <div class="bell">💸</div>
+    <div class="bell"><i class="ic i-banknote"></i></div>
     <div class="q">Lançar no Finanças?</div>
     <div class="what">${esc(titleOf(it))}<br><small>${fmtBRL(v)}</small></div>
-    <button class="big" id="finGo" style="margin-top:14px">💸 Lançar no Finanças</button>
-    <button class="big ghost" id="finNo" style="margin-top:10px">Agora não</button>
-    ${prev ? '<button class="big ghost" id="finUndo" style="margin-top:10px;font-size:14px">↩️ Desfazer o “Feito”</button>' : ''}
-    <p class="hint" style="margin-top:10px">Abre o formulário já preenchido. Você confere e salva lá.</p></div>`, (s) => {
+    <button class="big" id="finGo" style="margin-top:var(--e4)"><i class="ic i-banknote"></i> Lançar no Finanças</button>
+    <button class="big ghost" id="finNo" style="margin-top:var(--e3)">Agora não</button>
+    ${prev ? '<button class="big ghost" id="finUndo" style="margin-top:var(--e3);font-size:var(--t2)">↩️ Desfazer o “Feito”</button>' : ''}
+    <p class="hint" style="margin-top:var(--e3)">Abre o formulário já preenchido. Você confere e salva lá.</p></div>`, (s) => {
     onSheetClose = () => setTimeout(nextCheckin, 600);
     $('#finGo', s).onclick = () => { lancarFin(it); closeSheet(); };
     $('#finNo', s).onclick = closeSheet;
@@ -1375,15 +1389,15 @@ function ofertaFin(it, prev) {
 function openCheckin(it) {
   checkinOpen = it.id;
   openSheet(`<div class="checkin">
-    <div class="bell">⏰</div>
+    <div class="bell"><i class="ic i-alarm-clock"></i></div>
     <div class="q">Você fez?</div>
     <div class="what">${esc(titleOf(it))}<br><small>era ${whenLabel(it.due)}</small></div>
     <div class="ans">
-      <button class="a-done" data-r="feito"><span class="e">✅</span>Feito</button>
-      <button class="a-snz" data-r="adiar"><span class="e">⏳</span>Adiar</button>
-      <button class="a-no" data-r="naofiz"><span class="e">✖</span>Não fiz</button>
+      <button class="a-done" data-r="feito"><span class="e"><i class="ic i-circle-check"></i></span>Feito</button>
+      <button class="a-snz" data-r="adiar"><span class="e"><i class="ic i-hourglass"></i></span>Adiar</button>
+      <button class="a-no" data-r="naofiz"><span class="e"><i class="ic i-circle-x"></i></span>Não fiz</button>
     </div>
-    <button class="big ghost" id="later" style="margin-top:14px">Responder depois</button></div>`, (s) => {
+    <button class="big ghost" id="later" style="margin-top:var(--e4)">Responder depois</button></div>`, (s) => {
     s.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => {
       checkinOpen = null;
       if (b.dataset.r === 'adiar') return openSnooze(it);
@@ -1396,8 +1410,8 @@ function openCheckin(it) {
 function openSnooze(it) {
   checkinOpen = null;
   const opts = [['15 min', Date.now() + 15 * 60e3], ['1 hora', Date.now() + 3600e3], ...(new Date().getHours() < 18 ? [['Hoje 18h', at(0, 18)]] : []), ['Amanhã 9h', at(1, 9)]];
-  openSheet(`<h3>⏳ Adiar para…</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${opts.map(([l, t]) => `<button class="big ghost" data-t="${t}">${l}</button>`).join('')}</div>
+  openSheet(`<h3><i class="ic i-hourglass"></i> Adiar para…</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--e3)">${opts.map(([l, t]) => `<button class="big ghost" data-t="${t}">${l}</button>`).join('')}</div>
     <input type="datetime-local" id="dt" value="${toLocalInput(Date.now() + 3600e3)}">
     <button class="big" id="ok">Adiar para essa data</button>`, (s) => {
     s.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => respond(it, 'adiar', +b.dataset.t)));
@@ -1416,7 +1430,7 @@ async function respond(it, r, when) {
   dismissed.delete(it.id);
   closeNotification(it.id);
   closeSheet(); await refresh();
-  const msg = r === 'feito' ? 'Boa! ✅ Feito' : r === 'naofiz' ? 'Tudo bem. Ficou em “Não fiz” para reagendar.' : `Adiado para ${whenLabel(when)}`;
+  const msg = r === 'feito' ? 'Boa! <i class="ic i-circle-check"></i> Feito' : r === 'naofiz' ? 'Tudo bem. Ficou em “Não fiz” para reagendar.' : `Adiado para ${whenLabel(when)}`;
   toast(msg, 'Desfazer', async () => { await dbPut(prev); refresh(); });
   if (r === 'feito' && it.type !== 'compromisso' && valorDe(it)) setTimeout(() => ofertaFin(it, prev), 600);
   else setTimeout(nextCheckin, 600);
@@ -1430,7 +1444,7 @@ function notifOpts(it) {
 }
 async function showNotif(it, extra = {}) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
-  const title = '⏰ ' + (isConf(it) ? CONF_TITLE : titleOf(it)).slice(0, 80);
+  const title = '⏰ ' + (isConf(it) ? '🔒 ' + CONF_TITLE : titleOf(it)).slice(0, 80);
   const reg = await swReg();
   try {
     if (reg) await reg.showNotification(title, { ...notifOpts(it), ...extra });
@@ -1459,7 +1473,7 @@ async function checkDue() {
     ev.notified = true; await dbPut(ev);
     const quando = ev.due > now ? `em ${Math.max(1, Math.round((ev.due - now) / 60000))} min` : 'agora';
     if (document.visibilityState !== 'visible' && !pushOn) await showNotif(ev, { body: `📅 ${quando} — às ${hhmm(ev.due)}`, actions: [] });
-    else toast(`📅 ${quando}: ${titleOf(ev)}`);
+    else toast(`${quando}: ${titleOf(ev)}`);
   }
   for (const it of due) {
     if (!it.notified) {
@@ -1484,7 +1498,7 @@ async function enableNotifs() {
   if (!('Notification' in window)) { toast(isIOS() && !isStandalone() ? 'No iPhone: instale o app na Tela de Início primeiro' : 'Este navegador não tem notificações'); return; }
   const p = await Notification.requestPermission();
   if (p === 'granted') {
-    toast('Avisos ativados ✓');
+    toast('Avisos ativados');
     subscribePush();
     items.filter((i) => i.due && i.status === 'pendente' && i.due > Date.now()).forEach(scheduleTrigger);
   } else toast('Avisos não permitidos — dá pra mudar nas configurações do navegador');
@@ -1524,65 +1538,65 @@ async function openSettings() {
   const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
   const trig = 'Notification' in window && 'showTrigger' in Notification.prototype;
   openSheet(`<div class="settings">
-    <h3>⚙️ Ajustes</h3>
-    <div class="sec"><b>🔔 Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
-    <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado ✓' : sb ? 'Ative para receber avisos com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'}</p>
+    <h3><i class="ic i-settings"></i> Ajustes</h3>
+    <div class="sec"><b><i class="ic i-bell"></i> Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
+    <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado <i class="ic i-check"></i>' : sb ? 'Ative para receber avisos com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'}</p>
     ${perm !== 'granted' ? '<button class="big" id="en">Ativar avisos</button>' : '<button class="big ghost" id="test">Testar aviso</button>'}
-    <details class="help"><summary>Como funciona</summary><p>Com o app fechado, o aviso pode atrasar até cerca de 1 minuto. Você também pode usar “📅 Pôr na agenda” em qualquer lembrete.</p></details></div>
-    <div class="sec"><b>🎨 Aparência</b>
+    <details class="help"><summary>Como funciona</summary><p>Com o app fechado, o aviso pode atrasar até cerca de 1 minuto. Você também pode usar “<i class="ic i-calendar"></i> Pôr na agenda” em qualquer lembrete.</p></details></div>
+    <div class="sec"><b><i class="ic i-palette"></i> Aparência</b>
     <p>Automático segue o claro ou escuro do aparelho.</p>
     <div class="seg" id="tema" role="group" aria-label="Aparência">${[['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, l]) => `<button data-k="${k}" aria-pressed="${temaSalvo() === k}">${l}</button>`).join('')}</div></div>
-    ${session ? `<div class="sec"><b>🤵 Secretária</b>
+    ${session ? `<div class="sec"><b><i class="ic i-concierge-bell"></i> Secretária</b>
     <p>Resumos automáticos no celular.</p>
-    <label class="toggle"><input type="checkbox" data-pref="manha" ${prefs.manha !== false ? 'checked' : ''}><span>☀️ Resumo da manhã<small>todo dia às 8h</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span>🌙 Fechamento do dia<small>todo dia às 21h30</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo às 21h30</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="niver" ${prefs.niver !== false ? 'checked' : ''}><span>🎂 Aniversários<small>no dia, às 8h</small></span></label>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button class="big ghost" data-test="manha" style="font-size:14px;padding:12px 4px">Testar ☀️</button><button class="big ghost" data-test="noite" style="font-size:14px;padding:12px 4px">Testar 🌙</button><button class="big ghost" data-test="semana" style="font-size:14px;padding:12px 4px">Testar 📅</button></div>
-    <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>
+    <label class="toggle"><input type="checkbox" data-pref="manha" ${prefs.manha !== false ? 'checked' : ''}><span><i class="ic i-sun"></i> Resumo da manhã<small>todo dia às 8h</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span><i class="ic i-moon"></i> Fechamento do dia<small>todo dia às 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span><i class="ic i-calendar"></i> Revisão da semana<small>domingo às 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="niver" ${prefs.niver !== false ? 'checked' : ''}><span><i class="ic i-cake"></i> Aniversários<small>no dia, às 8h</small></span></label>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e2)"><button class="big ghost" data-test="manha" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Testar <i class="ic i-sun"></i></button><button class="big ghost" data-test="noite" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Testar <i class="ic i-moon"></i></button><button class="big ghost" data-test="semana" style="font-size:var(--t2);padding:var(--e3) var(--e1)">Testar <i class="ic i-calendar"></i></button></div>
+    <button class="big ghost" id="openRev"><i class="ic i-calendar"></i> Abrir revisão da semana</button>
     <details class="help"><summary>Como funciona</summary><p>Precisa dos avisos ativados. O fechamento do dia mostra o que ficou pendente, com o botão “passar para amanhã”, e lembra os aniversários do dia seguinte. O aviso de aniversário já traz a mensagem pronta.</p></details></div>` : ''}
-    ${session ? `<div class="sec"><b>📅 Agendas conectadas</b>
+    ${session ? `<div class="sec"><b><i class="ic i-calendar"></i> Agendas conectadas</b>
     <p>Google e Teams/Outlook na tela Hoje, só para leitura.</p>
     <div id="calList"><p class="hint">Carregando…</p></div>
     <details class="help"><summary>Como funciona e onde pegar o link</summary><p>Depois de conectada, a agenda se atualiza sozinha.</p>
-      <b>Google Agenda</b> (no computador):<ol><li>calendar.google.com → ⚙️ Configurações</li><li>À esquerda, clique na agenda (ex.: seu nome)</li><li>Em “Integrar agenda”, copie o <b>Endereço secreto no formato iCal</b></li></ol>
-      <b>Teams / Outlook do trabalho</b>:<ol><li>outlook.office.com → ⚙️ Configurações → Agenda → <b>Agendas compartilhadas</b></li><li>Em “Publicar uma agenda”: escolha a agenda e “Pode exibir todos os detalhes” → <b>Publicar</b></li><li>Copie o link <b>ICS</b></li></ol>
-      <p style="margin:4px 0">Se a opção de publicar não aparecer, a empresa bloqueou — encaminhe os convites para o Google.</p>
-      <p style="margin:4px 0">🔒 O link é secreto: quem tiver vê sua agenda. Ele fica só na sua conta.</p></details>
+      <b>Google Agenda</b> (no computador):<ol><li>calendar.google.com → <i class="ic i-settings"></i> Configurações</li><li>À esquerda, clique na agenda (ex.: seu nome)</li><li>Em “Integrar agenda”, copie o <b>Endereço secreto no formato iCal</b></li></ol>
+      <b>Teams / Outlook do trabalho</b>:<ol><li>outlook.office.com → <i class="ic i-settings"></i> Configurações → Agenda → <b>Agendas compartilhadas</b></li><li>Em “Publicar uma agenda”: escolha a agenda e “Pode exibir todos os detalhes” → <b>Publicar</b></li><li>Copie o link <b>ICS</b></li></ol>
+      <p style="margin:var(--e1) 0">Se a opção de publicar não aparecer, a empresa bloqueou — encaminhe os convites para o Google.</p>
+      <p style="margin:var(--e1) 0"><i class="ic i-lock"></i> O link é secreto: quem tiver vê sua agenda. Ele fica só na sua conta.</p></details>
     <div class="mt">
       <input type="text" id="calNome" placeholder="Nome (ex.: Trabalho, Igreja, Pessoal)">
-      <input type="text" id="calUrl" placeholder="Cole o link iCal (.ics)" style="margin-top:8px" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="chips" id="calArea" style="margin-top:8px">${Object.entries(AREAS).map(([k, a], j) => `<button class="chip ${j === 0 ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
+      <input type="text" id="calUrl" placeholder="Cole o link iCal (.ics)" style="margin-top:var(--e2)" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="chips" id="calArea" style="margin-top:var(--e2)">${Object.entries(AREAS).map(([k, a], j) => `<button class="chip ${j === 0 ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
       <div class="colors" id="calCor">${['#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#64748b'].map((c, j) => `<button class="${j === 0 ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}</div>
       <button class="big" id="calAdd">Conectar agenda</button></div></div>
-    <div class="sec"><b>✨ Busca inteligente (IA)</b> <span class="status" id="iaStatus">…</span>
+    <div class="sec"><b><i class="ic i-sparkles"></i> Busca inteligente (IA)</b> <span class="status" id="iaStatus">…</span>
     <p>Respostas com a anotação de onde vieram.</p>
     <div id="iaBox"><p class="hint">Verificando…</p></div>
-    <label class="toggle"><input type="checkbox" id="iaConf" ${prefs.ia_conf ? 'checked' : ''}><span>🔒 Incluir atendimentos confidenciais<small>Desligado: não vão para o Google.</small></span></label>
+    <label class="toggle"><input type="checkbox" id="iaConf" ${prefs.ia_conf ? 'checked' : ''}><span><i class="ic i-lock"></i> Incluir atendimentos confidenciais<small>Desligado: não vão para o Google.</small></span></label>
     <details class="help"><summary>Como funciona</summary><p>Usa o Gemini (Google) e entende português, inglês e espanhol. Com os atendimentos desligados, eles ficam fora das respostas da IA, mas a busca normal continua achando.</p></details></div>
-    <div class="sec"><b>🔐 Entrar com Face ID</b>
+    <div class="sec"><b><i class="ic i-scan-face"></i> Entrar com Face ID</b>
     <p>Entre só com o rosto ou a digital neste aparelho.</p>
-    <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '✅ Face ID ativo — criar de novo' : '🔐 Ativar Face ID neste aparelho'}</button>
+    <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '<i class="ic i-circle-check"></i> Face ID ativo — criar de novo' : '<i class="ic i-scan-face"></i> Ativar Face ID neste aparelho'}</button>
     <details class="help"><summary>Como funciona</summary><p>O app cria uma chave de acesso neste aparelho. A senha continua valendo.</p></details></div>` : ''}
     <div class="sec"><b>Mensagens e dados</b>
     <p>Textos prontos e as informações que entram neles.</p>
-    <div class="row2"><button class="big ghost" onclick="openMensagens()">💬 Mensagens prontas</button><button class="big ghost" onclick="openPerfil(openSettings)">👤 Meus dados</button></div></div>
-    <div class="sec so-pc"><b>🧠 Botão “Mandar pro Cérebro”</b>
+    <div class="row2"><button class="big ghost" onclick="openMensagens()"><i class="ic i-message-circle"></i> Mensagens prontas</button><button class="big ghost" onclick="openPerfil(openSettings)"><i class="ic i-user-round"></i> Meus dados</button></div></div>
+    <div class="sec so-pc"><b><i class="ic i-brain"></i> Botão “Mandar pro Cérebro”</b>
     <p>Arraste um dos botões para a barra de favoritos do navegador.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
-      <a class="big" draggable="true" href="${bookmarklet('trabalho')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">💼 Cérebro (trabalho)</a>
-      <a class="big ghost" draggable="true" href="${bookmarklet('pessoal')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">🏠 Cérebro (pessoal)</a></div>
+    <div style="display:flex;gap:var(--e2);flex-wrap:wrap;margin:var(--e2) 0 var(--e1)">
+      <a class="big" draggable="true" href="${bookmarklet('trabalho')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos')" style="flex:1;text-align:center;text-decoration:none"><i class="ic i-briefcase"></i> Cérebro (trabalho)</a>
+      <a class="big ghost" draggable="true" href="${bookmarklet('pessoal')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos')" style="flex:1;text-align:center;text-decoration:none"><i class="ic i-house"></i> Cérebro (pessoal)</a></div>
     <details class="help"><summary>Como funciona</summary><p>Em qualquer página (e-mail, chat, documento), selecione um trecho e clique no favorito. O app abre com a anotação preenchida; você confere e salva.</p>
       <p>Barra de favoritos escondida? Ctrl + Shift + B. Sem seleção, ele guarda o título e o link da página. Evite trazer dados de clientes.</p></details></div>
-    ${isIOS() && !isStandalone() ? '<p>📱 No iPhone: toque em Compartilhar → <b>Adicionar à Tela de Início</b>. Avisos só funcionam no app instalado.</p>' : ''}
-    ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst">📲 Instalar o app</button>' : ''}
+    ${isIOS() && !isStandalone() ? '<p><i class="ic i-smartphone"></i> No iPhone: toque em Compartilhar → <b>Adicionar à Tela de Início</b>. Avisos só funcionam no app instalado.</p>' : ''}
+    ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst"><i class="ic i-download"></i> Instalar o app</button>' : ''}
     <div class="sec"><b>Conta e backup</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
     <p>${session ? `<b>${esc(session.user.email)}</b> · ${items.length} registro${items.length === 1 ? '' : 's'}` : `Tudo fica só neste aparelho (${items.length} registros). Faça backup de vez em quando.`}</p>
-    ${session ? '<div class="row2"><button class="big ghost" id="syncNow">🔄 Sincronizar</button><button class="big danger" id="logout">Sair</button></div>' : ''}
-    <div class="row2"><button class="big ghost" id="exp">⬇️ Exportar backup</button><button class="big ghost" id="imp">⬆️ Importar</button></div>
+    ${session ? '<div class="row2"><button class="big ghost" id="syncNow"><i class="ic i-refresh-cw"></i> Sincronizar</button><button class="big danger" id="logout">Sair</button></div>' : ''}
+    <div class="row2"><button class="big ghost" id="exp"><i class="ic i-download"></i> Exportar backup</button><button class="big ghost" id="imp"><i class="ic i-upload"></i> Importar</button></div>
     <input type="file" id="file" accept="application/json,.json" class="hidden">
     ${session ? `<details class="help"><summary>Como funciona</summary><p>Suas anotações ficam salvas na nuvem e neste aparelho, e o app funciona sem internet.${lastSyncAt ? ' Última sincronização: ' + whenLabel(lastSyncAt) + '.' : ''}</p></details>` : ''}</div>
-    <p class="so-pc" style="margin-top:14px">Atalho no computador: a tecla <b>N</b> abre a captura.</p>
+    <p class="so-pc" style="margin-top:var(--e4)">Atalho no computador: a tecla <b>N</b> abre a captura.</p>
   </div>`, (s) => {
     $('#tema', s).onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -1597,7 +1611,7 @@ async function openSettings() {
       const row = { user_id: session.user.id, updated_at: new Date().toISOString() };
       s.querySelectorAll('[data-pref]').forEach((c) => (row[c.dataset.pref] = c.checked));
       const { error } = await sb.from('prefs').upsert(row, { onConflict: 'user_id' });
-      toast(error ? 'Não consegui salvar (sem internet?)' : 'Secretária atualizada ✓');
+      toast(error ? 'Não consegui salvar (sem internet?)' : 'Secretária atualizada');
     }));
     s.querySelectorAll('[data-test]').forEach((b) => (b.onclick = async () => {
       if (!pushOn) { toast('Ative os avisos primeiro'); return; }
@@ -1637,8 +1651,8 @@ async function openSettings() {
         const a = await loadAgenda(true);
         const err = a && a.erros.find((x) => x.cal === nome);
         btn.disabled = false; btn.textContent = 'Conectar agenda';
-        if (err) toast(`⚠️ Salvei, mas não consegui ler: ${err.erro}`);
-        else toast(`✅ ${nome} conectada · ${a ? a.events.filter((e) => e.cal === ins.id).length : 0} eventos nas próximas 2 semanas`);
+        if (err) toast(`Salvei, mas não consegui ler: ${err.erro}`);
+        else toast(`${nome} conectada · ${a ? a.events.filter((e) => e.cal === ins.id).length : 0} eventos nas próximas 2 semanas`);
         $('#calNome', s).value = ''; $('#calUrl', s).value = ''; renderCals();
       };
     }
@@ -1655,15 +1669,15 @@ async function openSettings() {
             <li>No Supabase (projeto segundo-cerebro) → <b>Edge Functions → Secrets</b> → <b>Add new secret</b></li>
             <li>Nome: <b>GEMINI_API_KEY</b> · Valor: a chave copiada → Save</li>
             <li>Volte aqui e toque em “Verificar de novo”</li></ol>
-            <p style="margin:4px 0">No plano grátis o Google pode usar os textos para melhorar os produtos dele. Com cobrança ativada no AI Studio (centavos/mês no seu volume), não usa.</p></details>
-            <button class="big ghost" id="iaAgain">🔄 Verificar de novo</button>`;
+            <p style="margin:var(--e1) 0">No plano grátis o Google pode usar os textos para melhorar os produtos dele. Com cobrança ativada no AI Studio (centavos/mês no seu volume), não usa.</p></details>
+            <button class="big ghost" id="iaAgain"><i class="ic i-refresh-cw"></i> Verificar de novo</button>`;
           $('#iaAgain', s).onclick = iaRefresh;
           return;
         }
         const pct = st.total ? Math.round((st.indexados / st.total) * 100) : 100;
         iaSt.className = 'status ' + (pct >= 100 ? 'ok' : 'warn'); iaSt.textContent = pct >= 100 ? 'pronta' : `preparando ${pct}%`;
         iaBox.innerHTML = `<p>${st.indexados} de ${st.total} registros prontos para a IA.${idxRun ? ' Preparando o resto…' : ''}</p>
-          ${pct < 100 ? '<button class="big ghost" id="iaIdx">⚡ Preparar agora</button>' : ''}`;
+          ${pct < 100 ? '<button class="big ghost" id="iaIdx"><i class="ic i-zap"></i> Preparar agora</button>' : ''}`;
         const b = $('#iaIdx', s);
         if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Preparando…'; await indexNow(); iaRefresh(); };
       } catch (e) { iaSt.className = 'status warn'; iaSt.textContent = 'sem conexão'; iaBox.innerHTML = `<p class="hint">Não consegui falar com a IA (${esc(e.message)}).</p>`; }
@@ -1682,7 +1696,7 @@ async function openSettings() {
       if (!window.PublicKeyCredential || !sb.auth.registerPasskey) { toast('Este navegador não suporta chave de acesso'); return; }
       const { error } = await sb.auth.registerPasskey();
       if (error) { toast(/cancel|abort|NotAllowed/i.test(error.message || '') ? 'Cancelado' : 'Não consegui ativar: ' + (error.message || '')); return; }
-      localStorage.setItem('sc-passkey', '1'); toast('🔐 Face ID ativado — use “Entrar com Face ID”'); pk.textContent = '✅ Face ID ativo — criar de novo';
+      localStorage.setItem('sc-passkey', '1'); toast('Face ID ativado — use “Entrar com Face ID”'); pk.innerHTML = '<i class="ic i-circle-check"></i> Face ID ativo — criar de novo';
     };
     const orv = $('#openRev', s); if (orv) orv.onclick = () => { closeSheet(); setTimeout(openReview, 250); };
     const sn = $('#syncNow', s); if (sn) sn.onclick = async () => { await sync(true); openSettings(); };
@@ -1805,7 +1819,7 @@ async function sync(manual) {
     }
     lastSyncAt = Date.now(); setSync('ok');
     if (changed || dirty.length) { indexSoon(); items = separarCfg(await dbAll()); if (!$('#sheet').classList.contains('show')) render(); updateBadge(); }
-    if (manual) toast('Sincronizado ✓');
+    if (manual) toast('Sincronizado');
   } catch (e) {
     console.warn('sync', e); setSync('err');
     if (manual) toast('Não consegui sincronizar agora');
@@ -1871,7 +1885,7 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
     ${isReset ? '' : `<input type="password" id="pw" placeholder="senha${isNew ? ' (mín. 8 caracteres)' : ''}" autocomplete="${isNew ? 'new-password' : 'current-password'}" minlength="${isNew ? 8 : 6}" required>`}
     <div class="msg ${ok ? 'ok' : 'err'}" id="lmsg">${esc(msg)}</div>
     <button class="big" type="submit">${isNew ? 'Criar conta' : isReset ? 'Enviar link' : 'Entrar'}</button>
-    ${mode === 'entrar' && window.PublicKeyCredential && sb.auth.signInWithPasskey ? '<button type="button" class="big ghost" id="pkIn">🔐 Entrar com Face ID</button>' : ''}
+    ${mode === 'entrar' && window.PublicKeyCredential && sb.auth.signInWithPasskey ? '<button type="button" class="big ghost" id="pkIn"><i class="ic i-scan-face"></i> Entrar com Face ID</button>' : ''}
     ${mode !== 'entrar' ? '<button type="button" class="linkbtn" data-m="entrar">Já tenho conta — entrar</button>' : '<button type="button" class="linkbtn" data-m="criar">Criar conta</button><button type="button" class="linkbtn" data-m="senha" style="font-weight:600;color:var(--muted)">Esqueci a senha</button>'}
   </form>`;
   $('#app').querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => showLogin(b.dataset.m)));
@@ -1903,12 +1917,12 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
 }
 
 function askNewPassword() {
-  openSheet(`<h3>🔑 Nova senha</h3><input type="password" id="np" placeholder="nova senha (mín. 8)" minlength="8" autocomplete="new-password"
-    style="width:100%;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg)"><button class="big" id="ok">Salvar senha</button>`, (s) => {
+  openSheet(`<h3><i class="ic i-key-round"></i> Nova senha</h3><input type="password" id="np" placeholder="nova senha (mín. 8)" minlength="8" autocomplete="new-password"
+    style="width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--bg)"><button class="big" id="ok">Salvar senha</button>`, (s) => {
     $('#ok', s).onclick = async () => {
       const v = $('#np', s).value; if (v.length < 8) return toast('Use pelo menos 8 caracteres');
       const { error } = await sb.auth.updateUser({ password: v });
-      toast(error ? 'Não consegui trocar a senha' : 'Senha trocada ✓'); if (!error) closeSheet();
+      toast(error ? 'Não consegui trocar a senha' : 'Senha trocada'); if (!error) closeSheet();
     };
   });
 }

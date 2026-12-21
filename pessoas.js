@@ -3,7 +3,7 @@
      { nome, rel, niver: 'MM-DD' ou 'AAAA-MM-DD', tel, notas, area, avisar, parabens: ano da última mensagem enviada }
    O texto (it.text) é gerado a partir do meta para a busca e a IA. O telefone NÃO entra no texto (não vai para a IA). */
 
-const NIVER_CORES = { hoje: '#f97316', breve: '#f59e0b' };
+const NIVER_CORES = { hoje: 'var(--brand)', breve: 'var(--neutro)' };
 
 /* ---------- datas de aniversário ---------- */
 function niverParts(niver) {
@@ -26,7 +26,7 @@ function idadeFaz(niver) {
   return new Date(nextNiver(niver)).getFullYear() - p.ano;
 }
 const fmtNiver = (niver) => { const p = niverParts(niver); return p ? `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}${p.ano ? '/' + p.ano : ''}` : ''; };
-const quandoNiver = (n) => (n === 0 ? 'hoje 🎉' : n === 1 ? 'amanhã' : `em ${n} dias`);
+const quandoNiver = (n) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`);
 // entende 12/03, 12/03/1980, 1980-03-12, 12-03
 function parseNiverInput(s) {
   s = String(s || '').trim(); if (!s) return null;
@@ -91,15 +91,15 @@ function personRowHTML(it) {
   const idade = m.niver ? idadeFaz(m.niver) : null;
   const hoje = n === 0;
   const meta = m.niver
-    ? `<span class="time" style="${hoje ? 'color:var(--red)' : ''}">🎂 ${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}</span>`
+    ? `<span class="time" style="${hoje ? 'color:var(--brand-ink)' : ''}"><i class="ic i-cake"></i> ${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}</span>`
     : '<span>sem aniversário</span>';
   return `<div class="row" style="--c:${hoje ? NIVER_CORES.hoje : TYPES.pessoa.color}">
-    <span class="ico">${hoje ? '🎂' : TYPES.pessoa.icon}</span>
+    <span class="ico">${hoje ? '<i class="ic i-cake"></i>' : TYPES.pessoa.icon}</span>
     <div class="main" data-act="pessoa" data-id="${it.id}">
       <div class="title">${esc(nomeP(it))}</div>
       <div class="meta">${meta}${m.rel ? `<span>${esc(m.rel)}</span>` : ''}</div>
     </div>
-    ${hoje ? `<button class="mini-btn" data-act="niver" data-id="${it.id}">${m.parabens === new Date().getFullYear() ? '✅ enviada' : '💬 Mensagem'}</button>` : ''}
+    ${hoje ? `<button class="mini-btn" data-act="niver" data-id="${it.id}">${m.parabens === new Date().getFullYear() ? '<i class="ic i-circle-check"></i> enviada' : '<i class="ic i-message-circle"></i> Mensagem'}</button>` : ''}
   </div>`;
 }
 
@@ -112,9 +112,9 @@ function niverSection() {
   const cards = hoje.map(({ p }) => {
     const m = metaP(p), idade = idadeFaz(m.niver), ok = m.parabens === ano;
     return `<button class="meetcard" data-act="${ok ? 'pessoa' : 'niver'}" data-id="${p.id}" style="border-left-color:${NIVER_CORES.hoje}">
-      <span style="font-size:28px">🎂</span>
+      <span class="ico"><i class="ic i-cake"></i></span>
       <div><b>Hoje: ${esc(m.nome)}${idade ? ` faz ${idade}` : ''}</b>
-      <span>${ok ? '✅ Mensagem enviada' : '💬 Toque para revisar a mensagem e mandar no WhatsApp'}</span></div></button>`;
+      <span>${ok ? '<i class="ic i-circle-check"></i> Mensagem enviada' : '<i class="ic i-message-circle"></i> Toque para revisar a mensagem e mandar no WhatsApp'}</span></div></button>`;
   }).join('');
   const lista = breve.length ? `<div class="list">${breve.map(({ p }) => personRowHTML(p)).join('')}</div>` : '';
   return `<section><h2><span class="dot" style="background:${NIVER_CORES.hoje}"></span>Aniversários</h2>${cards}${lista}</section>`;
@@ -132,11 +132,11 @@ function renderPessoas(chipsHTML) {
   <header class="top"><h1>Pessoas<small>${todas.length} pessoa${todas.length === 1 ? '' : 's'} · ${todas.filter((p) => metaP(p).niver).length} com aniversário</small></h1></header>
   ${areaBar()}
   <div class="chips">${chipsHTML}</div>
-  <div class="row2" style="margin:10px 0"><button class="big" data-act="novapessoa">＋ Pessoa</button><button class="big ghost" data-act="vcf">📇 Importar contatos</button></div>
-  ${todas.length > 6 ? `<div class="searchbox"><span class="mag">🔎</span><input id="pq" type="search" autocomplete="off" placeholder="Buscar pessoa…" value="${esc(pessoaBusca)}"></div>` : ''}
+  <div class="row2" style="margin:var(--e3) 0"><button class="big" data-act="novapessoa"><i class="ic i-plus"></i> Pessoa</button><button class="big ghost" data-act="vcf"><i class="ic i-contact"></i> Importar contatos</button></div>
+  ${todas.length > 6 ? `<div class="searchbox"><span class="mag"><i class="ic i-search"></i></span><input id="pq" type="search" autocomplete="off" placeholder="Buscar pessoa…" value="${esc(pessoaBusca)}"></div>` : ''}
   ${com.length ? `<section><h2><span class="dot" style="background:${NIVER_CORES.breve}"></span>Próximos aniversários</h2><div class="list">${com.map(personRowHTML).join('')}</div></section>` : ''}
   ${sem.length ? `<section><h2>Sem data de aniversário</h2><div class="list">${sem.map(personRowHTML).join('')}</div></section>` : ''}
-  ${!todas.length ? '<div class="empty" style="margin-top:16px">Ninguém cadastrado ainda.<br>Toque em <b>＋ Pessoa</b> ou importe seus contatos (.vcf) para trazer os aniversários.</div>' : ''}
+  ${!todas.length ? '<div class="empty" style="margin-top:var(--e4)">Ninguém cadastrado ainda.<br>Toque em <b><i class="ic i-plus"></i> Pessoa</b> ou importe seus contatos (.vcf) para trazer os aniversários.</div>' : ''}
   <input type="file" id="vcfFile" accept=".vcf,text/vcard,text/x-vcard" class="hidden">`;
 }
 function mountPessoas() {
@@ -155,23 +155,23 @@ function openPerson(id, prefill = {}) {
   const n = m.niver ? diasAte(m.niver) : null, idade = m.niver ? idadeFaz(m.niver) : null;
   openSheet(`
     <h3>${TYPES.pessoa.icon} ${it ? esc(m.nome) : 'Nova pessoa'}</h3>
-    ${m.niver ? `<p class="hint" style="margin-top:-4px">🎂 ${fmtNiver(m.niver)} · ${quandoNiver(n)}${idade ? ` · faz ${idade} anos` : ''}</p>` : ''}
+    ${m.niver ? `<p class="hint" style="margin-top:-4px"><i class="ic i-cake"></i> ${fmtNiver(m.niver)} · ${quandoNiver(n)}${idade ? ` · faz ${idade} anos` : ''}</p>` : ''}
     <div class="pform">
       <label>Nome<input id="pNome" type="text" value="${esc(m.nome)}" placeholder="Nome e sobrenome" autocomplete="off"></label>
       <label>Quem é<input id="pRel" type="text" value="${esc(m.rel || '')}" placeholder="ex.: irmã da igreja, colega da Frame, sogra"></label>
       <div class="row2">
-        <label>🎂 Aniversário<input id="pNiver" type="text" inputmode="numeric" value="${esc(fmtNiver(m.niver))}" placeholder="dd/mm ou dd/mm/aaaa"></label>
-        <label>📱 WhatsApp<input id="pTel" type="tel" value="${esc(m.tel || '')}" placeholder="(81) 9…"></label>
+        <label><i class="ic i-cake"></i> Aniversário<input id="pNiver" type="text" inputmode="numeric" value="${esc(fmtNiver(m.niver))}" placeholder="dd/mm ou dd/mm/aaaa"></label>
+        <label><i class="ic i-smartphone"></i> WhatsApp<input id="pTel" type="tel" value="${esc(m.tel || '')}" placeholder="(81) 9…"></label>
       </div>
       <div class="chips" id="pArea">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === (m.area || 'pessoal') ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
       <label>Convívio e detalhes<textarea class="cap" id="pNotas" style="min-height:120px" placeholder="Família, filhos, gostos, como se conheceram, pedidos de oração, última conversa…">${esc(m.notas || '')}</textarea></label>
-      <label class="toggle"><input type="checkbox" id="pAvisar" ${m.avisar !== false ? 'checked' : ''}><span>🔔 Avisar no aniversário<small>às 8h, com a mensagem pronta para revisar</small></span></label>
+      <label class="toggle"><input type="checkbox" id="pAvisar" ${m.avisar !== false ? 'checked' : ''}><span><i class="ic i-bell"></i> Avisar no aniversário<small>às 8h, com a mensagem pronta para revisar</small></span></label>
     </div>
     <button class="big" id="pSave">Salvar</button>
-    ${it ? `<div class="row2" style="margin-top:8px">
-      <button class="big ghost" id="pMsg">🎂 Mensagem (IA)</button>
-      <a class="big ghost" id="pWa" href="${waLink(m.tel)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">💬 WhatsApp</a></div>` : ''}
-    ${cit.length ? `<p class="hint" style="margin:14px 2px 6px">Registros que citam ${esc(m.nome.split(' ')[0])}:</p>${listHTML(cit)}` : ''}
+    ${it ? `<div class="row2" style="margin-top:var(--e2)">
+      <button class="big ghost" id="pMsg"><i class="ic i-cake"></i> Mensagem (IA)</button>
+      <a class="big ghost" id="pWa" href="${waLink(m.tel)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none"><i class="ic i-message-circle"></i> WhatsApp</a></div>` : ''}
+    ${cit.length ? `<p class="hint" style="margin:var(--e4) 2px var(--e2)">Registros que citam ${esc(m.nome.split(' ')[0])}:</p>${listHTML(cit)}` : ''}
     ${it ? '<button class="big danger" id="pDel">Excluir pessoa</button>' : ''}`, (s) => {
     let area = m.area || 'pessoal';
     $('#pArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#pArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
@@ -186,7 +186,7 @@ function openPerson(id, prefill = {}) {
       const v = coletar(); if (!v) return;
       const dup = !it && pessoas().find((p) => norm(nomeP(p)) === norm(v.nome));
       if (dup && !confirm(`Já existe “${nomeP(dup)}”. Criar outra pessoa com o mesmo nome?`)) return;
-      await salvarPessoa(it, v); closeSheet(); await refresh(); toast(it ? 'Atualizado ✓' : 'Pessoa salva ✓');
+      await salvarPessoa(it, v); closeSheet(); await refresh(); toast(it ? 'Atualizado' : 'Pessoa salva');
     };
     const msg = $('#pMsg', s); if (msg) msg.onclick = async () => { const v = coletar(); if (!v) return; const novo = await salvarPessoa(it, v); await refresh(); openBdayMsg(novo.id); };
     const wa = $('#pWa', s); if (wa) wa.onclick = () => { const t = $('#pTel', s).value.trim(); wa.href = waLink(t); };
@@ -200,7 +200,7 @@ function openPerson(id, prefill = {}) {
 }
 
 /* ---------- mensagem de aniversário: IA rascunha, você revisa e envia ---------- */
-const TONS = [['carinhosa', '💛 Carinhosa'], ['pastoral', '🙏 Pastoral'], ['curta', '⚡ Curta'], ['formal', '👔 Formal']];
+const TONS = [['carinhosa', '<i class="ic i-heart"></i> Carinhosa'], ['pastoral', '<i class="ic i-hand-heart"></i> Pastoral'], ['curta', '<i class="ic i-zap"></i> Curta'], ['formal', '<i class="ic i-briefcase"></i> Formal']];
 function tomPadrao(m) { return m.area === 'igreja' ? 'pastoral' : m.area === 'trabalho' ? 'formal' : 'carinhosa'; }
 function openBdayMsg(id) {
   const it = items.find((i) => i.id === id); if (!it) return;
@@ -208,22 +208,22 @@ function openBdayMsg(id) {
   let tom = tomPadrao(m), gerando = false;
   const idade = m.niver ? idadeFaz(m.niver) : null, n = m.niver ? diasAte(m.niver) : null;
   openSheet(`
-    <h3>🎂 Mensagem para ${esc(m.nome)}</h3>
+    <h3><i class="ic i-cake"></i> Mensagem para ${esc(m.nome)}</h3>
     <p class="hint" style="margin-top:-4px">${m.niver ? `${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}` : 'sem data de aniversário'}${m.rel ? ' · ' + esc(m.rel) : ''}</p>
     <div class="chips" id="mTom">${TONS.map(([k, l]) => `<button class="chip ${k === tom ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
-    <input type="text" id="mExtra" placeholder="Algo a incluir? (opcional) ex.: lembrar da viagem dele" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:8px">
+    <input type="text" id="mExtra" placeholder="Algo a incluir? (opcional) ex.: lembrar da viagem dele" style="width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e2)">
     <textarea class="cap" id="mTxt" style="min-height:170px" placeholder="A IA escreve aqui. Você pode editar à vontade."></textarea>
     <p class="hint" id="mInfo"></p>
-    <div class="row2"><button class="big ghost" id="mGen">✨ Escrever com IA</button><button class="big ghost" id="mCopy">📋 Copiar</button></div>
-    <a class="big" id="mSend" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px;background:#22c55e">💬 Abrir no WhatsApp para enviar</a>
-    <p class="hint" style="text-align:center;margin-top:6px">${waNumero(m.tel) ? 'Abre a conversa com a mensagem pronta. Você confere e toca em enviar lá.' : 'Sem número cadastrado: o WhatsApp vai pedir para escolher o contato.'}</p>`, (s) => {
+    <div class="row2"><button class="big ghost" id="mGen"><i class="ic i-sparkles"></i> Escrever com IA</button><button class="big ghost" id="mCopy"><i class="ic i-copy"></i> Copiar</button></div>
+    <a class="big" id="mSend" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:var(--e2)"><i class="ic i-message-circle"></i> Abrir no WhatsApp para enviar</a>
+    <p class="hint" style="text-align:center;margin-top:var(--e2)">${waNumero(m.tel) ? 'Abre a conversa com a mensagem pronta. Você confere e toca em enviar lá.' : 'Sem número cadastrado: o WhatsApp vai pedir para escolher o contato.'}</p>`, (s) => {
     const txt = $('#mTxt', s), info = $('#mInfo', s), gen = $('#mGen', s), send = $('#mSend', s);
     const upd = () => { send.href = waLink(m.tel, txt.value.trim()); };
     txt.addEventListener('input', upd);
     const escrever = async () => {
       if (gerando) return;
       if (!session || !navigator.onLine) { info.textContent = 'Sem internet/IA agora — escreva você mesmo e envie.'; return; }
-      gerando = true; gen.disabled = true; gen.textContent = '✨ Escrevendo…'; info.textContent = '';
+      gerando = true; gen.disabled = true; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrevendo…'; info.textContent = '';
       try {
         await new Promise((r) => { if (it._dirty) { sync().finally(r); } else r(); });
         const r = await callIA('mensagem', { pessoa_id: it.id, tom, extra: $('#mExtra', s).value.trim() });
@@ -231,18 +231,18 @@ function openBdayMsg(id) {
         info.textContent = r.usou ? `Usei: ${r.usou}. Revise antes de enviar.` : 'Revise antes de enviar.';
       } catch (e) {
         info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
-      } finally { gerando = false; gen.disabled = false; gen.textContent = '✨ Escrever outra'; }
+      } finally { gerando = false; gen.disabled = false; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrever outra'; }
     };
     $('#mTom', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; tom = b.dataset.k; s.querySelectorAll('#mTom .chip').forEach((c) => c.classList.toggle('on', c === b)); escrever(); };
     gen.onclick = escrever;
-    $('#mCopy', s).onclick = async () => { try { await navigator.clipboard.writeText(txt.value); toast('Copiado ✓'); } catch (e) { txt.select(); } };
+    $('#mCopy', s).onclick = async () => { try { await navigator.clipboard.writeText(txt.value); toast('Copiado'); } catch (e) { txt.select(); } };
     send.onclick = async (e) => {
       if (!txt.value.trim()) { e.preventDefault(); toast('Escreva ou gere a mensagem primeiro'); return; }
       upd();
       const ano = new Date().getFullYear(), antes = m.parabens;
       if (n === 0 || (n !== null && n >= 360)) { // é hoje (ou foi há poucos dias): marca como enviada
         await salvarPessoa(it, { parabens: ano });
-        setTimeout(() => { closeSheet(); refresh(); toast('Marquei como enviada 🎉', 'Desfazer', async () => { await salvarPessoa(items.find((i) => i.id === id), { parabens: antes || null }); refresh(); }); }, 600);
+        setTimeout(() => { closeSheet(); refresh(); toast('Marquei como enviada ', 'Desfazer', async () => { await salvarPessoa(items.find((i) => i.id === id), { parabens: antes || null }); refresh(); }); }, 600);
       }
     };
     upd();
@@ -283,11 +283,11 @@ function openVcfImport(raw) {
   const comNiver = rows.filter((r) => r.niver).length;
   let area = defaultArea();
   openSheet(`
-    <h3>📇 Importar contatos</h3>
+    <h3><i class="ic i-contact"></i> Importar contatos</h3>
     <p class="hint">${lista.length} contato${lista.length === 1 ? '' : 's'} no arquivo · ${comNiver} com aniversário. Marquei os que têm aniversário; quem já existe só ganha os dados que faltam.</p>
-    <div class="chips" style="margin:8px 0"><button class="chip" id="vTodos">Marcar todos</button><button class="chip" id="vNiver">Só com aniversário</button><button class="chip" id="vNada">Desmarcar</button></div>
+    <div class="chips" style="margin:var(--e2) 0"><button class="chip" id="vTodos">Marcar todos</button><button class="chip" id="vNiver">Só com aniversário</button><button class="chip" id="vNada">Desmarcar</button></div>
     <div class="chips" id="vArea">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
-    <div class="vlist">${rows.map((r) => `<label class="toggle" style="margin-bottom:6px"><input type="checkbox" data-k="${r.k}" ${r.niver ? 'checked' : ''}><span>${esc(r.nome)}${r.ja ? ' <small style="display:inline">· já cadastrado</small>' : ''}<small>${r.niver ? '🎂 ' + fmtNiver(r.niver) : 'sem aniversário'}${r.tel ? ' · 📱' : ''}${r.rel ? ' · ' + esc(r.rel) : ''}</small></span></label>`).join('')}</div>
+    <div class="vlist">${rows.map((r) => `<label class="toggle" style="margin-bottom:var(--e2)"><input type="checkbox" data-k="${r.k}" ${r.niver ? 'checked' : ''}><span>${esc(r.nome)}${r.ja ? ' <small style="display:inline">· já cadastrado</small>' : ''}<small>${r.niver ? '<i class="ic i-cake"></i> ' + fmtNiver(r.niver) : 'sem aniversário'}${r.tel ? ' · <i class="ic i-smartphone"></i>' : ''}${r.rel ? ' · ' + esc(r.rel) : ''}</small></span></label>`).join('')}</div>
     <button class="big" id="vGo">Importar selecionados</button>`, (s) => {
     const cbs = [...s.querySelectorAll('.vlist input')];
     const cont = () => { $('#vGo', s).textContent = `Importar ${cbs.filter((c) => c.checked).length} selecionado(s)`; };
@@ -310,7 +310,7 @@ function openVcfImport(raw) {
         } else { await salvarPessoa(null, { nome: r.nome, niver: r.niver, tel: r.tel, rel: r.rel, notas: r.notas, area, avisar: true }); novos++; }
       }
       closeSheet(); tudoFilter = 'pessoa'; tab = 'tudo'; await refresh();
-      toast(`${novos} pessoa${novos === 1 ? '' : 's'} nova${novos === 1 ? '' : 's'}${atual ? ` · ${atual} atualizada${atual === 1 ? '' : 's'}` : ''} ✓`);
+      toast(`${novos} pessoa${novos === 1 ? '' : 's'} nova${novos === 1 ? '' : 's'}${atual ? ` · ${atual} atualizada${atual === 1 ? '' : 's'}` : ''}`);
     };
   });
 }

@@ -61,15 +61,15 @@ function novoRegistro(type, text, meta) {
 /* ---------- lista ---------- */
 function openMensagens() {
   const ms = modelos();
-  openSheet(`<h3>💬 Mensagens prontas</h3>
+  openSheet(`<h3><i class="ic i-message-circle"></i> Mensagens prontas</h3>
     <p class="hint">Toque numa mensagem: ela é preenchida com os seus dados e abre no WhatsApp para você enviar.</p>
-    ${ms.length ? ms.map((m) => `<div style="display:flex;gap:8px;margin:8px 0">
+    ${ms.length ? ms.map((m) => `<div style="display:flex;gap:var(--e2);margin:var(--e2) 0">
         <button class="big ghost" data-usar="${m.id}" style="flex:1;text-align:left">${esc(m.meta?.emoji || '💬')} ${esc(m.meta?.titulo || 'Mensagem')}</button>
-        <button class="big ghost" data-editar="${m.id}" style="width:56px" aria-label="Editar">✏️</button></div>`).join('')
+        <button class="big ghost" data-editar="${m.id}" style="width:56px" aria-label="Editar"><i class="ic i-pencil"></i></button></div>`).join('')
       : `<div class="empty">Nenhuma mensagem ainda.</div>
-         <button class="big ghost" id="exAgua" style="margin-top:8px">💧 Criar exemplo: pedir galão de água</button>`}
-    <button class="big" id="nova" style="margin-top:12px">+ Nova mensagem</button>
-    <button class="big ghost" id="perfil" style="margin-top:10px">👤 Meus dados${meuPerfil().nome ? ' · ' + esc(meuPerfil().nome) : ' (preencher)'}</button>`, (s) => {
+         <button class="big ghost" id="exAgua" style="margin-top:var(--e2)"><i class="ic i-droplet"></i> Criar exemplo: pedir galão de água</button>`}
+    <button class="big" id="nova" style="margin-top:var(--e3)"><i class="ic i-plus"></i> Nova mensagem</button>
+    <button class="big ghost" id="perfil" style="margin-top:var(--e3)"><i class="ic i-user-round"></i> Meus dados${meuPerfil().nome ? ' · ' + esc(meuPerfil().nome) : ' (preencher)'}</button>`, (s) => {
     s.querySelectorAll('[data-usar]').forEach((b) => (b.onclick = () => openUsarModelo(b.dataset.usar)));
     s.querySelectorAll('[data-editar]').forEach((b) => (b.onclick = () => openEditarModelo(b.dataset.editar)));
     $('#nova', s).onclick = () => openEditarModelo(null);
@@ -87,11 +87,11 @@ function openUsarModelo(id) {
   const m = cfgItems.find((i) => i.id === id); if (!m) return;
   const t = m.meta?.texto || '', qs = perguntas(t), falta = faltaPerfil(t);
   openSheet(`<h3>${esc(m.meta?.emoji || '💬')} ${esc(m.meta?.titulo || 'Mensagem')}</h3>
-    ${falta.length ? `<p class="hint" style="color:#b45309">⚠️ Faltam seus dados: ${falta.join(', ')}. <button class="chip" id="irPerfil">👤 Preencher</button></p>` : ''}
-    ${qs.map((q) => `<label class="hint" style="display:block;margin-top:8px">${esc(q.rotulo)}</label><input data-q="${q.k}" value="${esc(q.padrao)}" style="width:100%">`).join('')}
-    <div class="quote" id="prev" style="white-space:pre-wrap;margin-top:12px"></div>
-    <button class="big" id="wa" style="margin-top:12px">💬 Abrir no WhatsApp</button>
-    <button class="big ghost" id="copiar" style="margin-top:10px">📋 Copiar texto</button>
+    ${falta.length ? `<p class="hint" style="color:var(--warn-ink)"><i class="ic i-triangle-alert"></i> Faltam seus dados: ${falta.join(', ')}. <button class="chip" id="irPerfil"><i class="ic i-user-round"></i> Preencher</button></p>` : ''}
+    ${qs.map((q) => `<label class="hint" style="display:block;margin-top:var(--e2)">${esc(q.rotulo)}</label><input data-q="${q.k}" value="${esc(q.padrao)}" style="width:100%">`).join('')}
+    <div class="quote" id="prev" style="white-space:pre-wrap;margin-top:var(--e3)"></div>
+    <button class="big" id="wa" style="margin-top:var(--e3)"><i class="ic i-message-circle"></i> Abrir no WhatsApp</button>
+    <button class="big ghost" id="copiar" style="margin-top:var(--e3)"><i class="ic i-copy"></i> Copiar texto</button>
     ${m.meta?.tel ? `<p class="hint">Vai para: ${esc(m.meta.tel)}</p>` : '<p class="hint">Sem contato salvo: o WhatsApp pede para você escolher a conversa.</p>'}`, (s) => {
     const resp = () => Object.fromEntries([...s.querySelectorAll('[data-q]')].map((i) => [i.dataset.q, i.value.trim()]));
     const atual = () => preencher(t, resp());
@@ -99,7 +99,7 @@ function openUsarModelo(id) {
     s.querySelectorAll('[data-q]').forEach((i) => i.addEventListener('input', pintar)); pintar();
     const ip = $('#irPerfil', s); if (ip) ip.onclick = () => openPerfil(() => openUsarModelo(id));
     $('#wa', s).onclick = () => { window.open(waLink(m.meta?.tel || '', atual()), '_blank', 'noopener'); };
-    $('#copiar', s).onclick = async () => { try { await navigator.clipboard.writeText(atual()); toast('Copiado ✓'); } catch (e) { toast('Não consegui copiar'); } };
+    $('#copiar', s).onclick = async () => { try { await navigator.clipboard.writeText(atual()); toast('Copiado'); } catch (e) { toast('Não consegui copiar'); } };
   });
 }
 
@@ -108,16 +108,16 @@ function openEditarModelo(id, base) {
   const m = id ? cfgItems.find((i) => i.id === id) : null;
   const d = (m && m.meta) || base || { emoji: '💬', titulo: '', texto: '{saudacao}! ', tel: '' };
   const chips = ['saudacao', 'nome', 'endereco', 'telefone', 'pix', 'data'];
-  openSheet(`<h3>${m ? '✏️ Editar mensagem' : '+ Nova mensagem'}</h3>
-    <div style="display:flex;gap:8px"><input id="emo" value="${esc(d.emoji || '💬')}" style="width:64px;text-align:center" maxlength="4" aria-label="Emoji">
+  openSheet(`<h3>${m ? '<i class="ic i-pencil"></i> Editar mensagem' : '<i class="ic i-plus"></i> Nova mensagem'}</h3>
+    <div style="display:flex;gap:var(--e2)"><input id="emo" value="${esc(d.emoji || '💬')}" style="width:64px;text-align:center" maxlength="4" aria-label="Emoji">
     <input id="tit" placeholder="Nome (ex.: Pedir água)" value="${esc(d.titulo || '')}" style="flex:1"></div>
-    <textarea class="cap" id="tx" style="margin-top:10px">${esc(d.texto || '')}</textarea>
+    <textarea class="cap" id="tx" style="margin-top:var(--e3)">${esc(d.texto || '')}</textarea>
     <p class="hint">Toque para inserir seus dados no texto:</p>
     <div class="chips" id="vars">${chips.map((c) => `<button class="chip" data-v="${c}">{${c}}</button>`).join('')}<button class="chip" data-v="?">+ perguntar na hora</button></div>
     <p class="hint">Ex.: <b>{quantidade=um}</b> pergunta a quantidade e já sugere "um".</p>
-    <label class="hint" style="display:block;margin-top:10px">WhatsApp de quem recebe (opcional)</label>
+    <label class="hint" style="display:block;margin-top:var(--e3)">WhatsApp de quem recebe (opcional)</label>
     <input id="tel" inputmode="tel" placeholder="(81) 9…" value="${esc(d.tel || '')}" style="width:100%">
-    <button class="big" id="salvar" style="margin-top:14px">Salvar</button>
+    <button class="big" id="salvar" style="margin-top:var(--e4)">Salvar</button>
     ${m ? '<button class="big danger" id="apagar">Excluir</button>' : ''}`, (s) => {
     const tx = $('#tx', s);
     const inserir = (str) => { const a = tx.selectionStart ?? tx.value.length, b = tx.selectionEnd ?? a; tx.value = tx.value.slice(0, a) + str + tx.value.slice(b); tx.focus(); tx.selectionStart = tx.selectionEnd = a + str.length; };
@@ -131,7 +131,7 @@ function openEditarModelo(id, base) {
       const meta = { emoji: $('#emo', s).value.trim() || '💬', titulo: $('#tit', s).value.trim(), texto: tx.value.trim(), tel: $('#tel', s).value.trim() };
       if (!meta.titulo || !meta.texto) { toast('Dê um nome e escreva a mensagem.'); return; }
       const reg = m ? { ...m, meta, text: '💬 Mensagem pronta: ' + meta.titulo, updatedAt: Date.now() } : novoRegistro('modelo', '💬 Mensagem pronta: ' + meta.titulo, meta);
-      await dbPut(reg); closeSheet(); await refresh(); toast('Mensagem salva ✓');
+      await dbPut(reg); closeSheet(); await refresh(); toast('Mensagem salva');
       setTimeout(openMensagens, 450);
     };
     const ap = $('#apagar', s);
@@ -142,16 +142,16 @@ function openEditarModelo(id, base) {
 /* ---------- meus dados ---------- */
 function openPerfil(depois) {
   const p = meuPerfil();
-  openSheet(`<h3>👤 Meus dados</h3>
+  openSheet(`<h3><i class="ic i-user-round"></i> Meus dados</h3>
     <p class="hint">Usados nas mensagens prontas. Ficam só na sua conta.</p>
-    ${PERFIL_CAMPOS.map(([k, l, ph]) => `<label class="hint" style="display:block;margin-top:8px">${l}</label>
+    ${PERFIL_CAMPOS.map(([k, l, ph]) => `<label class="hint" style="display:block;margin-top:var(--e2)">${l}</label>
       ${k === 'endereco' ? `<textarea id="p_${k}" rows="2" placeholder="${ph}" style="width:100%">${esc(p[k] || '')}</textarea>` : `<input id="p_${k}" placeholder="${ph}" value="${esc(p[k] || '')}" style="width:100%">`}`).join('')}
-    <button class="big" id="salvar" style="margin-top:14px">Salvar</button>`, (s) => {
+    <button class="big" id="salvar" style="margin-top:var(--e4)">Salvar</button>`, (s) => {
     $('#salvar', s).onclick = async () => {
       const meta = Object.fromEntries(PERFIL_CAMPOS.map(([k]) => [k, $('#p_' + k, s).value.trim()]));
       const cur = perfilItem();
-      await dbPut(cur ? { ...cur, meta, text: '👤 Meus dados', updatedAt: Date.now() } : novoRegistro('perfil', '👤 Meus dados', meta));
-      closeSheet(); await refresh(); toast('Dados salvos ✓');
+      await dbPut(cur ? { ...cur, meta, text: '<i class="ic i-user-round"></i> Meus dados', updatedAt: Date.now() } : novoRegistro('perfil', '<i class="ic i-user-round"></i> Meus dados', meta));
+      closeSheet(); await refresh(); toast('Dados salvos');
       setTimeout(depois || openMensagens, 450);
     };
   });
