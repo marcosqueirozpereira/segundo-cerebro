@@ -744,6 +744,7 @@ function openCapture(type = 'nota', pre = null) {
     <div class="chips" id="types">${Object.entries(TYPES).map(([k, T]) => `<button class="chip ${k === sel ? 'on' : ''}" style="--c:${T.color}" data-k="${k}">${T.icon} ${T.label}</button>`).join('')}</div>
     <div class="chips" id="areas" style="margin-top:8px">${Object.entries(AREAS).map(([k, a]) => `<button class="chip ${k === area ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
     ${SR ? '<button class="micbtn" id="mic" type="button">🎙️ Falar</button>' : ''}
+    <button class="micbtn" id="anexo" type="button" style="margin-right:6px">📎 Anexar</button><input type="file" id="anexoFile" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
     <textarea class="cap" id="txt" placeholder="1ª linha = título. Depois, os detalhes.\nUse #tags, ex.: #trabalho #mba"></textarea>
     <button class="whenhint hidden" id="whenHint" type="button"></button>
     ${recentTags.length ? `<div class="chips" id="rtags">${recentTags.map((t) => `<button class="chip" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
@@ -761,6 +762,23 @@ function openCapture(type = 'nota', pre = null) {
     <button class="big" id="save">Salvar</button>
     <p class="hint" style="text-align:center;margin-top:8px">Ctrl/⌘ + Enter também salva</p>`, (s) => {
     const txt = $('#txt', s), rem = $('#rem', s), box = $('#remBox', s), dt = $('#dt', s);
+    $('#anexo', s).onclick = () => $('#anexoFile', s).click();
+    $('#anexoFile', s).onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const b = $('#anexo', s); b.disabled = true; b.textContent = '⏳ Lendo…';
+      try {
+        let t = (await textoDoArquivo(f)).trim();
+        if (!t) throw new Error(/\.pdf$/i.test(f.name) ? 'esse PDF não tem texto (parece escaneado/foto)' : 'arquivo vazio');
+        let corte = '';
+        if (t.length > LIMITE_ANEXO) { t = t.slice(0, LIMITE_ANEXO); corte = '\n\n[… cortado: o arquivo passou de ' + LIMITE_ANEXO.toLocaleString('pt-BR') + ' caracteres]'; }
+        const nome = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        const bloco = t + corte + '\n\nFonte: arquivo ' + f.name;
+        txt.value = txt.value.trim() ? txt.value.trim() + '\n\n' + bloco : nome + '\n\n' + bloco;
+        txt.dispatchEvent(new Event('input')); txt.scrollTop = 0;
+        toast('📎 ' + f.name + ': ' + t.length.toLocaleString('pt-BR') + ' caracteres. Confira e salve.');
+      } catch (err) { toast('Não consegui ler o arquivo: ' + (err.message || err)); }
+      finally { b.disabled = false; b.textContent = '📎 Anexar'; }
+    };
     if (pre && pre.text) { txt.value = pre.text; const v = document.createElement('p'); v.className = 'hint'; v.textContent = '🧠 Veio do botão “Mandar pro Cérebro”. Confira e salve.'; txt.before(v); }
     const setRem = (on) => { rem.checked = on; box.classList.toggle('hidden', !on); };
     const setDue = (t) => { due = t; dt.value = toLocalInput(t); s.querySelectorAll('#remBox .chip[data-t]').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); };
@@ -1807,6 +1825,47 @@ function askNewPassword() {
       toast(error ? 'Não consegui trocar a senha' : 'Senha trocada ✓'); if (!error) closeSheet();
     };
   });
+}
+
+/* ---------- anexar arquivo (PDF, Word, TXT) ----------
+   O texto é lido aqui no navegador: não gasta Gemini e o arquivo não é guardado, só o texto vira nota. */
+const LIMITE_ANEXO = 150000;
+const CDN = {
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  docx: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+};
+const carregados = {};
+function carregar(url) {
+  return (carregados[url] ||= new Promise((ok, erro) => {
+    const el = document.createElement('script'); el.src = url; el.onload = ok;
+    el.onerror = () => { delete carregados[url]; erro(new Error('sem internet para abrir o leitor')); };
+    document.head.appendChild(el);
+  }));
+}
+async function textoDoArquivo(f) {
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (f.size > 30e6) throw new Error('arquivo maior que 30 MB');
+  if (ext === 'txt' || ext === 'md' || f.type === 'text/plain') return await f.text();
+  if (ext === 'pdf' || f.type === 'application/pdf') {
+    await carregar(CDN.pdf);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+    const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+    const pags = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      let linha = '', linhas = [];
+      for (const it of c.items) { linha += it.str; if (it.hasEOL) { linhas.push(linha.trimEnd()); linha = ''; } }
+      if (linha) linhas.push(linha.trimEnd());
+      pags.push(linhas.join('\n').replace(/\n{3,}/g, '\n\n').trim());
+    }
+    return pags.filter(Boolean).join('\n\n');
+  }
+  if (ext === 'docx') {
+    await carregar(CDN.docx);
+    return (await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value.replace(/\n{3,}/g, '\n\n');
+  }
+  throw new Error('formato não aceito (use PDF, Word .docx ou TXT)');
 }
 
 /* ---------- botão "Mandar pro Cérebro" (favorito no navegador) ----------
