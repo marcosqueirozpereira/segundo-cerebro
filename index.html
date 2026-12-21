@@ -206,6 +206,7 @@ details.help ol{padding-left:18px;margin:8px 0}
 <script src="supabase.js"></script>
 <script src="parsewhen.js"></script>
 <script src="pessoas.js"></script>
+<script src="mensagens.js"></script>
 
 <nav class="bottom" aria-label="Navegação">
   <button data-tab="hoje" class="on"><span class="i">☀️</span>Hoje</button>
@@ -313,7 +314,7 @@ const dismissed = new Set(); // check-ins adiados "pra depois" nesta sessão
 let checkinOpen = null;
 let onSheetClose = null;
 
-async function refresh() { items = await dbAll(); render(); updateBadge(); }
+async function refresh() { items = separarCfg(await dbAll()); render(); updateBadge(); }
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -549,6 +550,7 @@ function renderHoje() {
   <div class="pills">${pill(late.length, 'atrasado', 'red')}${pill(today.length, 'hoje', 'amber')}${pill(soon.length, 'próx. 7 dias', 'brand')}</div>
   ${hero}
   ${niverSection()}
+  <button class="meetcard" data-act="msgs" style="border-left-color:#22c55e"><span style="font-size:22px">💬</span> <b>Mensagens prontas</b> <small class="muted">pedir água, avisos…</small></button>
   ${meetingCard()}
   ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
@@ -1461,6 +1463,7 @@ async function openSettings() {
   const trig = 'Notification' in window && 'showTrigger' in Notification.prototype;
   openSheet(`<div class="settings">
     <h3>⚙️ Ajustes</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="big ghost" onclick="openMensagens()">💬 Mensagens prontas</button><button class="big ghost" onclick="openPerfil(openSettings)">👤 Meus dados</button></div>
     <b>🧠 Botão “Mandar pro Cérebro”</b>
     <p>No computador (do trabalho também): <b>arraste</b> o botão abaixo para a barra de favoritos. Depois, em qualquer página — e-mail, chat, documento — selecione um trecho e clique nele. Abre aqui com a anotação preenchida; você confere e salva.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
@@ -1645,6 +1648,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'transcricao') openTranscript();
   else if (a === 'pessoa') openPerson(id);
   else if (a === 'niver') openBdayMsg(id);
+  else if (a === 'msgs') openMensagens();
   else if (a === 'novapessoa') openPerson(null);
   else if (a === 'vcf') { const f = $('#vcfFile'); if (f) f.click(); }
   else if (a === 'toggle') {
@@ -1718,7 +1722,7 @@ async function sync(manual) {
       if (data.length < 500) break;
     }
     lastSyncAt = Date.now(); setSync('ok');
-    if (changed || dirty.length) { indexSoon(); items = await dbAll(); if (!$('#sheet').classList.contains('show')) render(); updateBadge(); }
+    if (changed || dirty.length) { indexSoon(); items = separarCfg(await dbAll()); if (!$('#sheet').classList.contains('show')) render(); updateBadge(); }
     if (manual) toast('Sincronizado ✓');
   } catch (e) {
     console.warn('sync', e); setSync('err');
