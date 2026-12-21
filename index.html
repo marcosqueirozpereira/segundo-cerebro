@@ -732,11 +732,11 @@ const quickTimes = () => [
 
 /* captura em um toque */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-function openCapture(type = 'nota') {
+function openCapture(type = 'nota', pre = null) {
   let sel = TYPES[type] ? type : 'nota';
   if (sel === 'reuniao') return openMeeting();
   if (sel === 'pessoa') return openPerson(null);
-  let due = null, area = defaultArea();
+  let due = null, area = pre && AREAS[pre.area] ? pre.area : defaultArea();
   const qt = quickTimes();
   const recentTags = (() => { const c = {}; items.slice(-80).forEach((i) => (i.tags || []).forEach((t) => (c[t] = (c[t] || 0) + 1))); return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, 8); })();
   openSheet(`
@@ -761,6 +761,7 @@ function openCapture(type = 'nota') {
     <button class="big" id="save">Salvar</button>
     <p class="hint" style="text-align:center;margin-top:8px">Ctrl/⌘ + Enter também salva</p>`, (s) => {
     const txt = $('#txt', s), rem = $('#rem', s), box = $('#remBox', s), dt = $('#dt', s);
+    if (pre && pre.text) { txt.value = pre.text; const v = document.createElement('p'); v.className = 'hint'; v.textContent = '🧠 Veio do botão “Mandar pro Cérebro”. Confira e salve.'; txt.before(v); }
     const setRem = (on) => { rem.checked = on; box.classList.toggle('hidden', !on); };
     const setDue = (t) => { due = t; dt.value = toLocalInput(t); s.querySelectorAll('#remBox .chip[data-t]').forEach((c) => c.classList.toggle('on', +c.dataset.t === t)); };
     let dur = 60;
@@ -1442,6 +1443,12 @@ async function openSettings() {
   const trig = 'Notification' in window && 'showTrigger' in Notification.prototype;
   openSheet(`<div class="settings">
     <h3>⚙️ Ajustes</h3>
+    <b>🧠 Botão “Mandar pro Cérebro”</b>
+    <p>No computador (do trabalho também): <b>arraste</b> o botão abaixo para a barra de favoritos. Depois, em qualquer página — e-mail, chat, documento — selecione um trecho e clique nele. Abre aqui com a anotação preenchida; você confere e salva.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
+      <a class="big" draggable="true" href="${bookmarklet('trabalho')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">💼 Cérebro (trabalho)</a>
+      <a class="big ghost" draggable="true" href="${bookmarklet('pessoal')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">🏠 Cérebro (pessoal)</a></div>
+    <p class="hint">Barra de favoritos escondida? Ctrl + Shift + B. Sem seleção, ele guarda o título e o link da página. Evite trazer dados de clientes.</p>
     <b>Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
     <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado (até ~1 min de atraso). ✓' : sb ? 'Ative para receber avisos mesmo com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'} Também dá para usar “📅 Pôr na agenda” em qualquer lembrete.</p>
     ${perm !== 'granted' ? '<button class="big" id="en">Ativar avisos</button>' : '<button class="big ghost" id="test">Testar aviso</button>'}
@@ -1802,6 +1809,15 @@ function askNewPassword() {
   });
 }
 
+/* ---------- botão "Mandar pro Cérebro" (favorito no navegador) ----------
+   ?capture=nota&texto=...&area=trabalho → abre "Capturar" preenchido. Nada é salvo sozinho. */
+(() => { try { const q = new URLSearchParams(location.search); const t = q.get('texto'); if (t) sessionStorage.setItem('sc-cap', JSON.stringify({ text: t.slice(0, 8000), area: q.get('area') || '' })); } catch (e) {} })();
+const SC_URL = 'https://marcosqueirozpereira.github.io/segundo-cerebro/';
+function bookmarklet(area) {
+  const js = `(()=>{const s=String(getSelection()).trim(),t=document.title.replace(/ - [^-]+ - Gmail$/,'').trim(),u=location.href;const l1=(s?s.split('\\n')[0]:t).slice(0,90);const tx=l1+'\\n\\n'+(s&&s!==l1?s+'\\n\\n':'')+'Fonte: '+t+'\\n'+u;window.open('${SC_URL}?capture=nota&area=${area}&texto='+encodeURIComponent(tx.slice(0,6000)),'_blank')})()`;
+  return 'javascript:' + encodeURIComponent(js);
+}
+
 /* ---------- início ---------- */
 async function startApp() {
   if (appStarted) { refresh(); return; }
@@ -1811,10 +1827,13 @@ async function startApp() {
   await refresh();
   const p = new URLSearchParams(location.search);
   if (p.toString()) history.replaceState(null, '', location.pathname);
+  let cap = null; try { cap = JSON.parse(sessionStorage.getItem('sc-cap') || 'null'); sessionStorage.removeItem('sc-cap'); } catch (e) {}
+  if (cap && cap.text) { setTimeout(() => openCapture('nota', cap), 300); }
   if (p.get('mover')) await moveToTomorrow(p.get('mover').split(',').filter(Boolean));
   if (p.get('revisao')) openReview();
   else if (p.get('pessoa')) { if (p.get('msg')) openBdayMsg(p.get('pessoa')); else openPerson(p.get('pessoa')); }
   else if (p.get('meeting')) openMeeting();
+  else if (cap && cap.text) {}
   else if (p.get('capture')) openCapture(p.get('capture') === '1' ? 'nota' : p.get('capture'));
   else if (p.get('checkin')) { const it = items.find((i) => i.id === p.get('checkin')); if (it && it.status === 'pendente') openCheckin(it); }
   checkDue();
