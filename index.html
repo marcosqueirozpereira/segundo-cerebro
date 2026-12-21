@@ -26,25 +26,25 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,textarea,select{font:inherit;color:inherit}
-.app{max-width:640px;margin:0 auto;padding:calc(12px + var(--safe-t)) 16px calc(120px + var(--safe-b))}
+.app{max-width:640px;margin:0 auto;padding:calc(12px + var(--safe-t)) 16px calc(112px + var(--safe-b))}
 header.top{display:flex;align-items:center;gap:12px;margin:4px 0 16px}
 header.top h1{font-size:26px;line-height:1.1;margin:0;flex:1}
 header.top h1 small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-top:4px}
 .icon-btn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow);font-size:20px}
 
-/* resumo */
-.pills{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
-.pill{background:var(--card);border-radius:var(--r);padding:12px 12px 10px;box-shadow:var(--shadow);text-align:left;border:2px solid transparent}
-.pill b{display:block;font-size:30px;line-height:1}
-.pill span{font-size:13px;color:var(--muted);font-weight:600}
-.pill.red b{color:var(--red)} .pill.amber b{color:var(--amber)} .pill.brand b{color:var(--brand2)}
-.pill.zero b{color:var(--muted);opacity:.5}
-
-.hero{border-radius:var(--r);padding:16px;margin-bottom:18px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:var(--shadow)}
-.hero .lbl{font-size:13px;opacity:.85;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-.hero .t{font-size:20px;font-weight:700;margin:4px 0}
-.hero .when{font-size:14px;opacity:.9}
-.hero.calm{background:linear-gradient(135deg,#0ea5e9,#22c55e)}
+/* resumo compacto da tela Hoje */
+.resumo{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border-left:6px solid var(--brand);margin-bottom:10px;padding:12px 14px}
+.resumo.late{border-left-color:var(--red)}
+.resumo .dest{display:block;width:100%;padding:0;text-align:left}
+.resumo .lbl{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.resumo.late .lbl{color:#b91c1c}
+.resumo .t{display:block;font-size:18px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resumo .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.resumo .nums div{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.2;color:var(--muted);font-weight:600}
+.resumo .nums b{font-size:22px;line-height:1;color:var(--ink)}
+.resumo .nums .zero b{color:var(--muted)}
+.resumo .nums .red b{color:#b91c1c}
+@media (prefers-color-scheme:dark){.resumo.late .lbl,.resumo .nums .red b{color:#fca5a5}}
 
 section h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 4px 8px;display:flex;align-items:center;gap:8px}
 section h2 .dot{width:10px;height:10px;border-radius:50%}
@@ -69,8 +69,8 @@ nav.bottom button{display:flex;flex-direction:column;align-items:center;font-siz
 nav.bottom button .i{font-size:22px}
 nav.bottom button.on{color:var(--brand)}
 
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + var(--safe-b));width:76px;height:76px;border-radius:26px;z-index:21;
-  background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:40px;font-weight:300;box-shadow:0 10px 30px rgba(79,70,229,.45);display:grid;place-items:center}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(9px + var(--safe-b));width:56px;height:56px;border-radius:18px;z-index:21;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:34px;line-height:1;font-weight:300;box-shadow:0 4px 12px rgba(79,70,229,.35);display:grid;place-items:center}
 .fab:active{transform:translateX(-50%) scale(.94)}
 
 /* folhas (bottom sheets) */
@@ -123,13 +123,27 @@ input[type=datetime-local],input[type=search]{width:100%;padding:12px;border-rad
 .answer li{margin:6px 0}
 mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;border-radius:4px;padding:0 2px}
 .tagcloud{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.tagcloud .chip{padding:8px 12px;font-size:14px}
+.tagcloud .chip{padding:9px 13px;font-size:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);box-shadow:0 1px 3px rgba(30,20,80,.08)}
+.tagcloud .chip .n{color:var(--muted);font-weight:500}
+.tagcloud .chip.more{color:var(--brand);background:transparent;border-color:transparent;box-shadow:none}
+@media (prefers-color-scheme:dark){.tagcloud .chip.more{color:#a5b4fc}}
 .examples button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);margin-top:8px;font-size:15px;color:var(--muted)}
 
-.toast{position:fixed;left:50%;bottom:calc(112px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:#16162a;color:#fff;padding:12px 16px;border-radius:14px;z-index:60;transition:.2s;display:flex;gap:14px;align-items:center;max-width:92vw;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:#16162a;color:#fff;padding:12px 16px;border-radius:14px;z-index:60;transition:.2s;display:flex;gap:14px;align-items:center;max-width:92vw;font-weight:600}
 .toast{pointer-events:none}.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
 .toast button{color:#c4b5fd;font-weight:800}
 .settings p{color:var(--muted);font-size:14px;margin:6px 2px 10px}
+.settings .sec{margin-top:30px}
+.settings .sec:first-of-type{margin-top:0}
+.settings .sec>b{font-size:17px}
+.so-pc{display:none}
+@media (hover:hover) and (pointer:fine){.so-pc{display:block}}
+.settings .toggle{justify-content:space-between;cursor:pointer}
+.settings .toggle input{appearance:none;-webkit-appearance:none;order:2;flex:none;width:50px;height:30px;margin:0;border-radius:999px;background:#85859c;position:relative;cursor:pointer;transition:background .15s}
+.settings .toggle input::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.settings .toggle input:checked{background:var(--brand)}
+.settings .toggle input:checked::after{transform:translateX(20px)}
+.settings .toggle input:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
 .status{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg)}
 .status.ok{color:#15803d;background:color-mix(in srgb,var(--green) 16%,transparent)}
 .status.warn{color:#b45309;background:color-mix(in srgb,var(--amber) 18%,transparent)}
@@ -140,7 +154,9 @@ mark{background:color-mix(in srgb,var(--amber) 45%,transparent);color:inherit;bo
 .ev .tt{flex:1;min-width:0}.ev .tt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ev .tt span{font-size:13px;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ev .agora{display:inline-block}
-.ev.past{opacity:.5}
+.ev.past{border-left-color:color-mix(in srgb,var(--c) 40%,var(--card));box-shadow:none;background:color-mix(in srgb,var(--card) 65%,var(--bg))}
+.ev.past .hr,.ev.past .tt b{color:var(--muted);font-weight:600}
+.ev .fim{align-self:center;flex:none;font-size:12px;font-weight:600;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);padding:1px 8px;border-radius:999px}
 .ev.now{outline:3px solid color-mix(in srgb,var(--c) 45%,transparent)}
 .ev .agora{font-size:11px;font-weight:800;color:#fff;background:var(--red);padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:middle}
 .calrow{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-radius:12px;margin-bottom:6px}
@@ -178,6 +194,10 @@ details.help ol{padding-left:18px;margin:8px 0}
 .quote small{display:block;font-style:normal;font-weight:800;font-size:12px;margin-bottom:2px}
 .drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;color:var(--muted);margin:8px 0}
 .pform label{display:block;font-weight:700;font-size:14px;margin-bottom:10px}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);margin-top:4px;font-weight:400;font-size:16px}.pform .chips{margin-bottom:10px}.vlist{max-height:46vh;overflow:auto;margin:10px 0}
+.meetcard.ask{flex-wrap:wrap}.meetcard.ask>div:first-of-type{flex:1;min-width:0}
+.meetcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.meetcard .acts button{min-height:44px;border-radius:12px;font-weight:700;font-size:15px;background:var(--bg)}
+.meetcard .acts .pri{background:var(--brand);color:#fff}
 .meetcard b{display:block}.meetcard span{color:var(--muted);font-size:14px}
 .mt h4{margin:16px 2px 6px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .mt input[type=text],.mt input[type=date],.mt textarea,.mt select{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:16px}
@@ -212,7 +232,7 @@ details.help ol{padding-left:18px;margin:8px 0}
   <button data-tab="hoje" class="on"><span class="i">☀️</span>Hoje</button>
   <button data-tab="buscar"><span class="i">🔎</span>Buscar</button>
   <div class="spacer"></div>
-  <button data-tab="tudo"><span class="i">🗂️</span>Tudo</button>
+  <button data-tab="tudo"><span class="i">🗂️</span>Biblioteca</button>
   <button data-act="settings"><span class="i">⚙️</span>Ajustes</button>
 </nav>
 <button class="fab" id="fab" aria-label="Capturar (atalho: N)">+</button>
@@ -356,12 +376,23 @@ function toast(msg, btnLabel, onBtn) {
 }
 
 /* ---------- partes de UI ---------- */
+// Tag salva sem acento aparece com acento (liderança). Só na tela: o valor salvo não muda.
+const ACENTOS = new Map(('liderança lideranças missões missão música músicas oração orações pregação pregações sermão sermões comunicação família famílias saúde ' +
+  'finanças educação reunião reuniões gestão administração organização automação programação integração aplicação aplicações produção inovação ' +
+  'estratégia estratégico técnico técnica negócio negócios código relatório relatórios orçamento orçamentos análise análises ciência inteligência ' +
+  'apresentação apresentações avaliação formação capacitação evangelização celebração adoração comunhão discípulo discípulos discipulado bíblia bíblico ' +
+  'teologia ação ações crianças adolescência diácono diáconos diaconia ministério ministérios visitação aniversário aniversários férias viagem ' +
+  'médico médica exercício exercícios nutrição alimentação veículo manutenção decisão decisões solução soluções revisão atenção concentração hábito hábitos ' +
+  'coração relação relações currículo entrevista mídia mídias vídeo vídeos áudio transcrição edição série séries história português inglês espanhol ' +
+  'conteúdo conteúdos publicação divulgação promoção instituição associação construção doação doações ação social cartão cartões dívida dívidas salário ' +
+  'pós graduação dissertação artigo científico estatística matemática lógica prática práticas próximo próximos urgência referência referências ideia').split(/\s+/).map((w) => [norm(w), w]));
+const tagLabel = (t) => String(t).split(/([-_])/).map((w) => ACENTOS.get(w) || w).join('');
 function rowHTML(it, opts = {}) {
   if (it.type === 'pessoa') return personRowHTML(it);
   const T = TYPES[it.type] || TYPES.nota;
   const isEv = it.type === 'compromisso';
   const late = !isEv && it.due && it.status === 'pendente' && it.due < Date.now();
-  const tags = (it.tags || []).slice(0, 3).map((t) => `<span class="tag">#${esc(t)}</span>`).join('');
+  const tags = (it.tags || []).slice(0, 3).map((t) => `<span class="tag">#${esc(tagLabel(t))}</span>`).join('');
   const isTask = !!it.due && !isEv;
   const left = isTask
     ? `<button class="check ${it.status === 'feito' ? 'done' : ''}" data-act="toggle" data-id="${it.id}" aria-label="Marcar como feito">${it.status === 'feito' ? '✓' : ''}</button>`
@@ -535,27 +566,30 @@ function renderHoje() {
   const d = new Date();
   const wd = d.toLocaleDateString('pt-BR', { weekday: 'long' });
   const dt = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-  const pill = (n, label, cls) => `<div class="pill ${n ? cls : 'zero'}"><b>${n}</b><span>${label}</span></div>`;
-
-  let hero;
-  if (late.length) hero = `<div class="hero" style="background:linear-gradient(135deg,#ef4444,#f97316)"><div class="lbl">Ficou pra trás</div><div class="t">${esc(titleOf(late[0]))}</div><div class="when">era ${whenLabel(late[0].due)} · toque no item para responder</div></div>`;
-  else if (nextEv && (!next || nextEv.inicio <= next.due)) hero = `<div class="hero" style="background:linear-gradient(135deg,${nextEv.cor},#4f46e5)"><div class="lbl">${nextEv.inicio <= now ? 'Agora' : 'Próximo'} · 📅 ${esc(nextEv.calNome || 'Agenda')}</div><div class="t">${esc(nextEv.titulo)}</div><div class="when">${hhmm(nextEv.inicio)}–${hhmm(nextEv.fim)} · ${nextEv.inicio <= now ? 'acontecendo agora' : relIn(nextEv.inicio)}</div></div>`;
-  else if (next) hero = `<div class="hero"><div class="lbl">Próximo</div><div class="t">${esc(titleOf(next))}</div><div class="when">${hhmm(next.due)} · ${relIn(next.due)}</div></div>`;
-  else hero = `<div class="hero calm"><div class="lbl">Tudo em dia</div><div class="t">Nada pendente pra hoje 🎉</div><div class="when">Teve uma ideia? Toque no + e anote.</div></div>`;
+  const draft = loadDraft();
+  const emReuniao = !!draft && !draft.transcricao;
+  // todos os números daqui contam TAREFAS; eventos ficam na seção Agenda
+  const num = (n, um, varios, cls = '') => `<div class="${n ? cls : 'zero'}"><b>${n}</b><span>${n === 1 ? um : varios}</span></div>`;
+  let dest, cls = '';
+  if (late.length) { cls = 'late'; dest = `<button class="dest" data-act="open" data-id="${late[0].id}"><span class="lbl">Ficou pra trás · era ${whenLabel(late[0].due)} · toque para responder</span><span class="t">${esc(titleOf(late[0]))}</span></button>`; }
+  else if (nextEv && (!next || nextEv.inicio <= next.due)) dest = `<button class="dest" data-act="ev" data-k="${ag.indexOf(nextEv)}"><span class="lbl">${nextEv.inicio <= now ? 'Acontecendo agora' : 'Próximo evento'} · ${hhmm(nextEv.inicio)}–${hhmm(nextEv.fim)}${nextEv.inicio <= now ? '' : ' · ' + relIn(nextEv.inicio)}</span><span class="t">${esc(nextEv.titulo)}</span></button>`;
+  else if (next) dest = `<button class="dest" data-act="open" data-id="${next.id}"><span class="lbl">Próxima tarefa · ${hhmm(next.due)} · ${relIn(next.due)}</span><span class="t">${esc(titleOf(next))}</span></button>`;
+  else dest = `<div class="dest"><span class="lbl">${emReuniao ? 'Reunião em andamento' : 'Tudo em dia'}</span><span class="t">${pend.length ? 'Nenhuma tarefa pendente hoje' : 'Nenhuma tarefa pendente'}</span></div>`;
 
   return `
   <header class="top"><h1>${wd.charAt(0).toUpperCase() + wd.slice(1)}<small>${sb && session ? `<span id="hdrSync" class="syncdot ${syncState}"></span>` : ''}${dt}${doneToday.length ? ` · ✅ ${doneToday.length} feito${doneToday.length > 1 ? 's' : ''} hoje` : ''}</small></h1>
 </header>
   ${areaBar()}
-  <div class="pills">${pill(late.length, 'atrasado', 'red')}${pill(today.length, 'hoje', 'amber')}${pill(soon.length, 'próx. 7 dias', 'brand')}</div>
-  ${hero}
-  ${niverSection()}
-  <button class="meetcard" data-act="msgs" style="border-left-color:#22c55e"><span style="font-size:22px">💬</span> <b>Mensagens prontas</b> <small class="muted">pedir água, avisos…</small></button>
+  <div class="resumo ${cls}">${dest}
+    <div class="nums">${num(late.length, 'tarefa atrasada', 'tarefas atrasadas', 'red')}${num(today.length, 'tarefa ainda hoje', 'tarefas ainda hoje')}${num(soon.length, 'tarefa nos próx. 7 dias', 'tarefas nos próx. 7 dias')}</div></div>
   ${meetingCard()}
-  ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}
-  ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
   ${agendaSection(ag, t0)}
+  ${niverSection()}
+  ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
   <section><h2><span class="dot" style="background:var(--amber)"></span>Tarefas de hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
+  <section><h2><span class="dot" style="background:#94a3b8"></span>Atalhos</h2>
+  <button class="meetcard" data-act="msgs" style="border-left-color:#22c55e"><span style="font-size:26px">💬</span><div><b>Mensagens prontas</b><span>pedir água, avisos…</span></div></button>
+  ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review" style="border-left-color:var(--brand2)"><span style="font-size:26px">📅</span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}</section>
   ${missed.length ? `<section><h2><span class="dot" style="background:#94a3b8"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
   ${soon.length ? `<section><h2><span class="dot" style="background:var(--brand2)"></span>Próximos dias</h2>${listHTML(soon)}</section>` : ''}
   <section><h2><span class="dot" style="background:var(--brand)"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section>`;
@@ -642,7 +676,7 @@ function answerHTML(it, P) {
     if (hit.length) lines = hit.slice(0, 8);
   }
   const lead = it.type === 'reuniao' ? 'Na reunião' : it.type === 'tarefa' ? 'Na tarefa' : `No registro (${T.label.toLowerCase()})`;
-  const tags = (it.tags || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join(' ');
+  const tags = (it.tags || []).map((t) => `<span class="tag">#${esc(tagLabel(t))}</span>`).join(' ');
   return `<div class="answer" style="--c:${T.color}">
     <div class="lead">${P.isQuestion ? 'Resposta' : 'Melhor resultado'} · ${dayLabel(it.createdAt)} ${hhmm(it.createdAt)}</div>
     <div class="h">${T.icon} ${lead}: ${highlight(titleOf(it), P.terms)}</div>
@@ -662,15 +696,19 @@ function buscarResults() {
   return `<div class="examples"><section><h2>Experimente perguntar</h2>${ex.map((e) => `<button data-act="ask" data-q="${esc(e)}">“${esc(e)}”</button>`).join('')}</section></div>`;
 }
 
+let tagsAll = false;
 function renderBuscar() {
+  // junta "lideranca" e "liderança" numa só etiqueta; as tags iguais aos filtros ficam de fora
   const tagCount = {};
-  vis().forEach((i) => (i.tags || []).forEach((t) => (tagCount[t] = (tagCount[t] || 0) + 1)));
-  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 24);
+  vis().forEach((i) => new Set((i.tags || []).map(norm)).forEach((t) => { if (!AREAS[t]) tagCount[t] = (tagCount[t] || 0) + 1; }));
+  const nomes = {}; vis().forEach((i) => (i.tags || []).forEach((t) => { const k = norm(t); if (!nomes[k] || t !== k) nomes[k] = tagLabel(t); }));
+  const todas = Object.entries(tagCount).sort((a, b) => b[1] - a[1]);
+  const tags = tagsAll ? todas : todas.slice(0, 6);
   return `
   <header class="top"><h1>Buscar<small>Pergunte do seu jeito</small></h1></header>
   ${areaBar()}
   <div class="searchbox"><span class="mag">🔎</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="o que foi falado na reunião…" value="${esc(query)}"></div>
-  ${tags.length ? `<div class="tagcloud">${tags.map(([t, n]) => `<button class="chip" data-act="ask" data-q="#${esc(t)}">#${esc(t)} <span style="color:var(--muted)">${n}</span></button>`).join('')}</div>` : ''}
+  ${tags.length ? `<div class="tagcloud">${tags.map(([t, n]) => `<button class="chip" data-act="ask" data-q="#${esc(nomes[t])}">#${esc(nomes[t])} <span class="n">${n}</span></button>`).join('')}${todas.length > 6 ? `<button class="chip more" data-act="alltags" aria-expanded="${tagsAll}">${tagsAll ? 'ver menos' : `ver todas (${todas.length})`}</button>` : ''}</div>` : ''}
   <div id="aibox">${aiHTML()}</div>
   <div id="results">${buscarResults()}</div>`;
 }
@@ -685,7 +723,7 @@ function renderTudo() {
     .map(([k, T]) => `<button class="chip ${tudoFilter === k ? 'on' : ''}" style="--c:${T.color}" data-act="filter" data-k="${k}">${T.icon} ${T.label}</button>`).join('');
   if (tudoFilter === 'pessoa') return renderPessoas(chips);
   return `
-  <header class="top"><h1>Tudo<small>${base.length} registro${base.length === 1 ? '' : 's'}</small></h1></header>
+  <header class="top"><h1>Biblioteca<small>${base.length} registro${base.length === 1 ? '' : 's'}</small></h1></header>
   ${areaBar()}
   <div class="chips">${chips}</div>
   ${Object.keys(groups).length ? Object.entries(groups).map(([k, arr]) => `<section><h2>${dayLabel(+k)}</h2>${listHTML(arr)}</section>`).join('') : '<div class="empty" style="margin-top:16px">Nada aqui ainda. Toque no + para capturar.</div>'}`;
@@ -709,6 +747,7 @@ function render() {
 function openSheet(html, onMount) {
   if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); }
   $('#sheet').innerHTML = '<div class="sheetbar"><div class="grab"></div><button class="closebtn" id="sheetClose" aria-label="Fechar">✕ Fechar</button></div>' + html;
+  $('#sheet').scrollTop = 0; // toda folha abre no topo
   $('#sheetClose').onclick = closeSheet;
   // o gesto/botão "voltar" do celular fecha a tela em vez de sair do app
   if (!history.state || !history.state.sheet) history.pushState({ sheet: 1 }, '');
@@ -882,12 +921,12 @@ function agendaSection(ag, t0) {
     const hr = e.diaTodo ? 'Dia todo' : `${hhmm(e.inicio)}<small>${hhmm(e.fim)}</small>${cur ? '<span class="agora" style="margin:4px 0 0">AGORA</span>' : ''}`;
     return `<button class="ev ${past ? 'past' : ''} ${cur ? 'now' : ''}" style="--c:${esc(e.cor || '#0ea5e9')}" data-act="ev" data-k="${k}">
       <div class="hr">${hr}</div>
-      <div class="tt"><b>${esc(e.titulo)}</b><span>${icon(e.area)} ${esc(e.calNome || '')}${e.local ? ' · 📍 ' + esc(e.local) : ''}</span></div></button>`;
+      <div class="tt"><b>${esc(e.titulo)}</b><span>${icon(e.area)} ${esc(e.calNome || '')}${e.local ? ' · 📍 ' + esc(e.local) : ''}</span></div>${past ? '<span class="fim">encerrado</span>' : ''}</button>`;
   }).join('');
   const hasCals = (agenda.events || []).length || agenda.fetchedAt;
   const empty = hasCals || ag.length ? '<div class="empty">Nada na agenda hoje.</div>'
     : '<div class="empty">Conecte suas agendas (Google, Teams) em <b>Ajustes</b> — ou crie um 📅 Compromisso no +.</div>';
-  return `<section><h2><span class="dot" style="background:#0ea5e9"></span>Agenda de hoje${amanha ? `<span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0">amanhã: ${amanha}</span>` : ''}</h2>
+  return `<section><h2><span class="dot" style="background:#0ea5e9"></span>Agenda de hoje${amanha ? `<span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0">amanhã: ${amanha} evento${amanha > 1 ? 's' : ''}</span>` : ''}</h2>
     ${ag.length ? `<div class="list">${rows}</div>` : empty}
     ${agenda.erros && agenda.erros.length ? `<p class="hint">⚠️ Não consegui ler: ${agenda.erros.map((x) => esc(x.cal)).join(', ')}</p>` : ''}</section>`;
 }
@@ -977,13 +1016,19 @@ function openReview() {
 const DRAFT_KEY = 'sc-ata-rascunho';
 const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { return null; } };
 const saveDraft = (d) => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (e) {} };
+// "Ainda em andamento?": hora em que a reunião foi aberta ou da última resposta "Continuar". Só neste aparelho, fora do rascunho e da nuvem.
+const ATA_VISTA = 'sc-ata-vista';
+const marcarAta = () => { try { localStorage.setItem(ATA_VISTA, String(Date.now())); } catch (e) {} };
+const ataEsquecida = (d) => !d.transcricao && Date.now() - Math.max(d.inicio, +localStorage.getItem(ATA_VISTA) || 0) > 3 * 3600e3;
 const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} };
 const ddmm = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 const newTask = () => ({ quem: '', oque: '', ate: '', modo: 'minha' });
 
 function meetingCard() {
   const d = loadDraft();
-  if (d) return `<button class="meetcard" data-act="meeting"><span style="font-size:26px">📝</span><div><b>Reunião em andamento</b><span>${esc(d.titulo || 'Sem título')} · desde ${hhmm(d.inicio)} · toque para continuar</span></div></button>`;
+  if (d && ataEsquecida(d)) return `<div class="meetcard ask"><span style="font-size:26px">📝</span><div><b>Ainda em andamento?</b><span>${esc(d.titulo || 'Reunião sem título')} · desde ${whenLabel(d.inicio).toLowerCase()}</span></div>
+    <div class="acts"><button data-act="ata-continuar">Continuar</button><button class="pri" data-act="ata-encerrar">Encerrar</button></div></div>`;
+  if (d) return `<button class="meetcard" data-act="meeting"><span style="font-size:26px">📝</span><div><b>Reunião em andamento</b><span>${esc(d.titulo || 'Sem título')} · desde ${whenLabel(d.inicio).toLowerCase()} · toque para continuar</span></div></button>`;
   return `<button class="meetcard" data-act="meeting" style="border-left-color:var(--line)"><span style="font-size:26px">👥</span><div><b>Nova reunião</b><span>Pauta, decisões e tarefas — a ata sai pronta</span></div></button>`;
 }
 
@@ -1007,6 +1052,7 @@ function ataText(d, { forShare = false } = {}) {
 }
 
 function openMeeting(prefill) {
+  if (!loadDraft()) marcarAta();
   const d = Object.assign(loadDraft() || { titulo: '', area: defaultArea(), presentes: '', pauta: '', decisoes: '', pendencias: '', tarefas: [newTask()], inicio: Date.now() }, prefill || {});
   if (!d.tarefas || !d.tarefas.length) d.tarefas = [newTask()];
   saveDraft(d);
@@ -1043,10 +1089,12 @@ function openMeeting(prefill) {
       });
       saveDraft(d);
     };
-    s.addEventListener('input', sync); s.addEventListener('change', sync);
+    // escuta só dentro desta tela: no #sheet, os ouvintes sobreviviam ao fechar e regravavam o rascunho já encerrado
+    const mt = $('.mt', s);
+    mt.addEventListener('input', sync); mt.addEventListener('change', sync);
     const it0 = $('#impTr', s); if (it0) it0.onclick = () => { sync(); openTranscript(); };
     // quem preenchido com outro nome → sugere "cobrar"
-    s.addEventListener('change', (e) => {
+    mt.addEventListener('change', (e) => {
       if (e.target.dataset.f !== 'quem') return;
       const row = e.target.closest('.task'), sel = row.querySelector('[data-f="modo"]'), v = norm(e.target.value.trim());
       if (sel.value === 'minha' && v && v !== 'eu' && !v.startsWith('pr ')) { sel.value = 'cobrar'; sync(); }
@@ -1463,28 +1511,23 @@ async function openSettings() {
   const trig = 'Notification' in window && 'showTrigger' in Notification.prototype;
   openSheet(`<div class="settings">
     <h3>⚙️ Ajustes</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="big ghost" onclick="openMensagens()">💬 Mensagens prontas</button><button class="big ghost" onclick="openPerfil(openSettings)">👤 Meus dados</button></div>
-    <b>🧠 Botão “Mandar pro Cérebro”</b>
-    <p>No computador (do trabalho também): <b>arraste</b> o botão abaixo para a barra de favoritos. Depois, em qualquer página — e-mail, chat, documento — selecione um trecho e clique nele. Abre aqui com a anotação preenchida; você confere e salva.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
-      <a class="big" draggable="true" href="${bookmarklet('trabalho')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">💼 Cérebro (trabalho)</a>
-      <a class="big ghost" draggable="true" href="${bookmarklet('pessoal')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">🏠 Cérebro (pessoal)</a></div>
-    <p class="hint">Barra de favoritos escondida? Ctrl + Shift + B. Sem seleção, ele guarda o título e o link da página. Evite trazer dados de clientes.</p>
-    <b>Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
-    <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado (até ~1 min de atraso). ✓' : sb ? 'Ative para receber avisos mesmo com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'} Também dá para usar “📅 Pôr na agenda” em qualquer lembrete.</p>
+    <div class="sec"><b>🔔 Avisos</b> <span id="notifStatus" class="status ${perm === 'granted' ? 'ok' : 'warn'}">${perm === 'granted' ? 'ativados' : perm === 'denied' ? 'bloqueados' : perm === 'default' ? 'desligados' : 'indisponível'}</span>
+    <p>${pushOn ? 'Este aparelho recebe avisos mesmo com o app fechado ✓' : sb ? 'Ative para receber avisos com o app fechado.' : 'O app avisa quando está aberto ou em segundo plano.'}</p>
     ${perm !== 'granted' ? '<button class="big" id="en">Ativar avisos</button>' : '<button class="big ghost" id="test">Testar aviso</button>'}
-    ${session ? `<br><b>🤵 Secretária</b>
-    <p>Avisos automáticos no celular (precisa dos avisos ativados).</p>
+    <details class="help"><summary>Como funciona</summary><p>Com o app fechado, o aviso pode atrasar até cerca de 1 minuto. Você também pode usar “📅 Pôr na agenda” em qualquer lembrete.</p></details></div>
+    ${session ? `<div class="sec"><b>🤵 Secretária</b>
+    <p>Resumos automáticos no celular.</p>
     <label class="toggle"><input type="checkbox" data-pref="manha" ${prefs.manha !== false ? 'checked' : ''}><span>☀️ Resumo da manhã<small>todo dia às 8h</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span>🌙 Fechamento do dia<small>21h30 — o que ficou, com “passar para amanhã”</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo 21h30</small></span></label>
-    <label class="toggle"><input type="checkbox" data-pref="niver" ${prefs.niver !== false ? 'checked' : ''}><span>🎂 Aniversários<small>8h no dia, com a mensagem pronta; véspera no fechamento das 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="noite" ${prefs.noite !== false ? 'checked' : ''}><span>🌙 Fechamento do dia<small>todo dia às 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="semana" ${prefs.semana !== false ? 'checked' : ''}><span>📅 Revisão da semana<small>domingo às 21h30</small></span></label>
+    <label class="toggle"><input type="checkbox" data-pref="niver" ${prefs.niver !== false ? 'checked' : ''}><span>🎂 Aniversários<small>no dia, às 8h</small></span></label>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button class="big ghost" data-test="manha" style="font-size:14px;padding:12px 4px">Testar ☀️</button><button class="big ghost" data-test="noite" style="font-size:14px;padding:12px 4px">Testar 🌙</button><button class="big ghost" data-test="semana" style="font-size:14px;padding:12px 4px">Testar 📅</button></div>
-    <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>` : ''}
-    ${session ? `<br><b>📅 Agendas conectadas</b>
-    <p>Seus compromissos do Google e do Teams/Outlook aparecem na tela Hoje (só leitura, atualiza sozinho).</p>
+    <button class="big ghost" id="openRev">📅 Abrir revisão da semana</button>
+    <details class="help"><summary>Como funciona</summary><p>Precisa dos avisos ativados. O fechamento do dia mostra o que ficou pendente, com o botão “passar para amanhã”, e lembra os aniversários do dia seguinte. O aviso de aniversário já traz a mensagem pronta.</p></details></div>` : ''}
+    ${session ? `<div class="sec"><b>📅 Agendas conectadas</b>
+    <p>Google e Teams/Outlook na tela Hoje, só para leitura.</p>
     <div id="calList"><p class="hint">Carregando…</p></div>
-    <details class="help"><summary>Como pegar o link da agenda</summary>
+    <details class="help"><summary>Como funciona e onde pegar o link</summary><p>Depois de conectada, a agenda se atualiza sozinha.</p>
       <b>Google Agenda</b> (no computador):<ol><li>calendar.google.com → ⚙️ Configurações</li><li>À esquerda, clique na agenda (ex.: seu nome)</li><li>Em “Integrar agenda”, copie o <b>Endereço secreto no formato iCal</b></li></ol>
       <b>Teams / Outlook do trabalho</b>:<ol><li>outlook.office.com → ⚙️ Configurações → Agenda → <b>Agendas compartilhadas</b></li><li>Em “Publicar uma agenda”: escolha a agenda e “Pode exibir todos os detalhes” → <b>Publicar</b></li><li>Copie o link <b>ICS</b></li></ol>
       <p style="margin:4px 0">Se a opção de publicar não aparecer, a empresa bloqueou — encaminhe os convites para o Google.</p>
@@ -1494,22 +1537,35 @@ async function openSettings() {
       <input type="text" id="calUrl" placeholder="Cole o link iCal (.ics)" style="margin-top:8px" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div class="chips" id="calArea" style="margin-top:8px">${Object.entries(AREAS).map(([k, a], j) => `<button class="chip ${j === 0 ? 'on' : ''}" data-k="${k}">${a.icon} ${a.label}</button>`).join('')}</div>
       <div class="colors" id="calCor">${['#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#64748b'].map((c, j) => `<button class="${j === 0 ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}</div>
-      <button class="big" id="calAdd">Conectar agenda</button></div>
-    <br><b>🧠 Busca inteligente (IA)</b> <span class="status" id="iaStatus">…</span>
-    <p>Pergunte do seu jeito, em português, inglês ou espanhol — a IA responde e mostra de qual anotação tirou cada parte. Usa o Gemini (Google).</p>
+      <button class="big" id="calAdd">Conectar agenda</button></div></div>
+    <div class="sec"><b>✨ Busca inteligente (IA)</b> <span class="status" id="iaStatus">…</span>
+    <p>Respostas com a anotação de onde vieram.</p>
     <div id="iaBox"><p class="hint">Verificando…</p></div>
-    <label class="toggle"><input type="checkbox" id="iaConf" ${prefs.ia_conf ? 'checked' : ''}><span>🔒 Incluir atendimentos confidenciais<small>Desligado: atendimentos não vão para o Google e ficam fora das respostas da IA (a busca normal continua achando).</small></span></label>
-    <br><b>🔐 Entrar com Face ID</b>
-    <p>Crie uma chave de acesso neste aparelho. Na próxima vez, entre só com o rosto ou a digital — a senha continua valendo.</p>
-    <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '✅ Face ID ativo — criar de novo' : '🔐 Ativar Face ID neste aparelho'}</button>` : ''}
+    <label class="toggle"><input type="checkbox" id="iaConf" ${prefs.ia_conf ? 'checked' : ''}><span>🔒 Incluir atendimentos confidenciais<small>Desligado: não vão para o Google.</small></span></label>
+    <details class="help"><summary>Como funciona</summary><p>Usa o Gemini (Google) e entende português, inglês e espanhol. Com os atendimentos desligados, eles ficam fora das respostas da IA, mas a busca normal continua achando.</p></details></div>
+    <div class="sec"><b>🔐 Entrar com Face ID</b>
+    <p>Entre só com o rosto ou a digital neste aparelho.</p>
+    <button class="big ghost" id="pkAdd">${localStorage.getItem('sc-passkey') ? '✅ Face ID ativo — criar de novo' : '🔐 Ativar Face ID neste aparelho'}</button>
+    <details class="help"><summary>Como funciona</summary><p>O app cria uma chave de acesso neste aparelho. A senha continua valendo.</p></details></div>` : ''}
+    <div class="sec"><b>Mensagens e dados</b>
+    <p>Textos prontos e as informações que entram neles.</p>
+    <div class="row2"><button class="big ghost" onclick="openMensagens()">💬 Mensagens prontas</button><button class="big ghost" onclick="openPerfil(openSettings)">👤 Meus dados</button></div></div>
+    <div class="sec so-pc"><b>🧠 Botão “Mandar pro Cérebro”</b>
+    <p>Arraste um dos botões para a barra de favoritos do navegador.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
+      <a class="big" draggable="true" href="${bookmarklet('trabalho')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">💼 Cérebro (trabalho)</a>
+      <a class="big ghost" draggable="true" href="${bookmarklet('pessoal')}" onclick="event.preventDefault();toast('Arraste para a barra de favoritos 👆')" style="flex:1;text-align:center;text-decoration:none">🏠 Cérebro (pessoal)</a></div>
+    <details class="help"><summary>Como funciona</summary><p>Em qualquer página (e-mail, chat, documento), selecione um trecho e clique no favorito. O app abre com a anotação preenchida; você confere e salva.</p>
+      <p>Barra de favoritos escondida? Ctrl + Shift + B. Sem seleção, ele guarda o título e o link da página. Evite trazer dados de clientes.</p></details></div>
     ${isIOS() && !isStandalone() ? '<p>📱 No iPhone: toque em Compartilhar → <b>Adicionar à Tela de Início</b>. Avisos só funcionam no app instalado.</p>' : ''}
     ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst">📲 Instalar o app</button>' : ''}
-    <br><b>Seus dados</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
-    <p>${session ? `Conta: <b>${esc(session.user.email)}</b> · ${items.length} registro${items.length === 1 ? '' : 's'}. Salvo na nuvem e neste aparelho (funciona offline).${lastSyncAt ? ' Última sincronização: ' + whenLabel(lastSyncAt) + '.' : ''}` : `Tudo fica só neste aparelho (${items.length} registros). Faça backup de vez em quando.`}</p>
+    <div class="sec"><b>Conta e backup</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
+    <p>${session ? `<b>${esc(session.user.email)}</b> · ${items.length} registro${items.length === 1 ? '' : 's'}` : `Tudo fica só neste aparelho (${items.length} registros). Faça backup de vez em quando.`}</p>
     ${session ? '<div class="row2"><button class="big ghost" id="syncNow">🔄 Sincronizar</button><button class="big danger" id="logout">Sair</button></div>' : ''}
     <div class="row2"><button class="big ghost" id="exp">⬇️ Exportar backup</button><button class="big ghost" id="imp">⬆️ Importar</button></div>
     <input type="file" id="file" accept="application/json,.json" class="hidden">
-    <p style="margin-top:14px">Atalho no computador: tecla <b>N</b> abre a captura.</p>
+    ${session ? `<details class="help"><summary>Como funciona</summary><p>Suas anotações ficam salvas na nuvem e neste aparelho, e o app funciona sem internet.${lastSyncAt ? ' Última sincronização: ' + whenLabel(lastSyncAt) + '.' : ''}</p></details>` : ''}</div>
+    <p class="so-pc" style="margin-top:14px">Atalho no computador: a tecla <b>N</b> abre a captura.</p>
   </div>`, (s) => {
     const en = $('#en', s); if (en) en.onclick = enableNotifs;
     const te = $('#test', s); if (te) te.onclick = async () => { const ok = await showNotif({ id: 'teste', text: 'Teste do Segundo Cérebro' }); toast(ok ? 'Aviso enviado' : 'Não consegui mostrar o aviso'); };
@@ -1640,6 +1696,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'filter') { tudoFilter = t.dataset.k; render(); }
   else if (a === 'area') { areaFilter = t.dataset.k; localStorage.setItem('sc-area', areaFilter); render(); }
   else if (a === 'meeting') openMeeting();
+  else if (a === 'ata-continuar') { marcarAta(); render(); toast('Certo, segue em andamento'); }
+  else if (a === 'ata-encerrar') { openMeeting(); toast('Revise e toque em “Salvar ata” para encerrar'); }
+  else if (a === 'alltags') { tagsAll = !tagsAll; render(); }
   else if (a === 'review') openReview();
   else if (a === 'ev') { const e = agendaShown[+t.dataset.k]; if (e) openEvent(e); }
   else if (a === 'ask') { query = t.dataset.q; tab = 'buscar'; render(); }

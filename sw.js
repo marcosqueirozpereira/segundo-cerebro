@@ -1,7 +1,7 @@
 /* Segundo Cérebro — service worker
    - Offline: guarda os arquivos do app em cache.
    - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
-const CACHE = 'sc-v13';
+const CACHE = 'sc-v14';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js', './pessoas.js', './mensagens.js',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
