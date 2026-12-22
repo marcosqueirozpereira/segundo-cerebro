@@ -246,6 +246,35 @@ details.help ol{padding-left:var(--e4);margin:var(--e2) 0}
 .linkbtn{color:var(--brand-ink);font-weight:700;padding:var(--e3);text-align:center;width:100%}
 .syncdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--neutro);margin-right:var(--e2);vertical-align:middle}
 .syncdot.ok{background:var(--green)} .syncdot.busy{background:var(--amber)} .syncdot.err{background:var(--red)}
+.pc{display:none!important}
+/* computador: menu lateral e duas colunas. Tudo daqui para baixo vale só a partir de 1024 px. */
+@media (min-width:1024px){
+  .pc{display:flex!important}
+  body{--lateral:240px}
+  body.logged-out{--lateral:0px}
+  .app{max-width:none;margin-left:var(--lateral);padding:var(--e6) var(--e6) var(--e6)}
+  .app>*{max-width:1080px;margin-left:auto!important;margin-right:auto!important}
+  .sheet:not(.show){box-shadow:none}
+  .chips{flex-wrap:wrap;overflow:visible}
+  .app[data-tab=buscar]>*,.app[data-tab=tudo]>*{max-width:760px}
+  .app>.login{max-width:420px}
+  nav.bottom{right:auto;top:0;width:var(--lateral);display:flex;flex-direction:column;gap:var(--e1);padding:var(--e5) var(--e3);background:var(--card);backdrop-filter:none;border-top:0;border-right:1px solid var(--line)}
+  nav.bottom .marca{align-items:center;gap:var(--e3);padding:0 var(--e2);margin-bottom:var(--e4);font-weight:700;font-size:var(--t3)}
+  nav.bottom .marca img{border-radius:var(--r1)}
+  nav.bottom button{flex-direction:row;gap:var(--e3);min-height:44px;padding:var(--e2) var(--e3);font-size:var(--t3);text-align:left}
+  nav.bottom button:hover{background:var(--bg);color:var(--ink)}
+  nav.bottom button.on{background:var(--brand-soft);color:var(--brand-ink)}
+  nav.bottom button.nova{justify-content:center;gap:var(--e2);min-height:48px;margin-bottom:var(--e4);background:var(--brand);color:var(--on-brand);font-weight:700}
+  nav.bottom button.nova:hover{background:color-mix(in srgb,var(--brand) 88%,#000)}
+  nav.bottom .spacer{display:none}
+  nav.bottom button[data-act=settings]{margin-top:auto}
+  nav.bottom button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:2px}
+  .fab{display:none}
+  .areabar{display:flex}.areabar .chip{padding:var(--e2) var(--e4)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--e5);align-items:start}
+  .cols>div>section:first-child>h2{margin-top:var(--e4)}
+  .toast{left:calc(50% + var(--lateral)/2);bottom:var(--e5)}
+}
 </style>
 </head>
 <body>
@@ -257,6 +286,8 @@ details.help ol{padding-left:var(--e4);margin:var(--e2) 0}
 <script src="mensagens.js"></script>
 
 <nav class="bottom" aria-label="Navegação">
+  <div class="marca pc"><img src="icon-192.png" alt="" width="32" height="32">Segundo Cérebro</div>
+  <button class="nova pc" data-act="nova" title="Atalho: tecla N"><i class="ic i-plus"></i>Nova anotação</button>
   <button data-tab="hoje" class="on"><span class="i"><i class="ic i-sun"></i></span>Hoje</button>
   <button data-tab="buscar"><span class="i"><i class="ic i-search"></i></span>Buscar</button>
   <div class="spacer"></div>
@@ -611,7 +642,9 @@ function renderHoje() {
   <div class="resumo ${cls}">${dest}
     <div class="nums">${num(late.length, 'tarefa atrasada', 'tarefas atrasadas', 'red')}${num(today.length, 'tarefa ainda hoje', 'tarefas ainda hoje')}${num(soon.length, 'tarefa nos próx. 7 dias', 'tarefas nos próx. 7 dias')}</div></div>
   ${meetingCard()}
+  <div class="cols"><div>
   ${agendaSection(ag, t0)}
+  </div><div>
   ${niverSection()}
   ${late.length ? `<section><h2><span class="dot" style="background:var(--red)"></span>Atrasado</h2>${listHTML(late)}</section>` : ''}
   <section><h2><span class="dot"></span>Tarefas de hoje</h2>${listHTML(today, { timeOnly: true }) || '<div class="empty">Sem lembretes no resto do dia.</div>'}</section>
@@ -620,7 +653,7 @@ function renderHoje() {
   ${(() => { const wd = new Date().getDay(), last = +localStorage.getItem('sc-last-review') || 0; return (wd === 0 || wd === 1) && Date.now() - last > 3 * DAY ? '<button class="meetcard" data-act="review"><span class="ico"><i class="ic i-calendar"></i></span><div><b>Revisão da semana</b><span>5 minutos para começar a semana em dia</span></div></button>' : ''; })()}</section>
   ${missed.length ? `<section><h2><span class="dot"></span>Não fiz — reagendar?</h2>${listHTML(missed.slice(0, 5), { extra: '' })}</section>` : ''}
   ${soon.length ? `<section><h2><span class="dot"></span>Próximos dias</h2>${listHTML(soon)}</section>` : ''}
-  <section><h2><span class="dot"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section>`;
+  <section><h2><span class="dot"></span>Anotado hoje</h2>${listHTML(captured) || '<div class="empty">Nada anotado hoje ainda.</div>'}</section></div></div>`;
 }
 
 /* ---- busca: entende perguntas simples ---- */
@@ -758,7 +791,7 @@ function renderTudo() {
 }
 
 function render() {
-  const el = $('#app');
+  const el = $('#app'); el.dataset.tab = tab;
   el.innerHTML = tab === 'hoje' ? renderHoje() : tab === 'buscar' ? renderBuscar() : renderTudo();
   document.querySelectorAll('nav.bottom button[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'tudo' && tudoFilter === 'pessoa') mountPessoas();
@@ -1730,6 +1763,7 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.act, id = t.dataset.id;
   if (a === 'open') openItem(id);
   else if (a === 'settings') openSettings();
+  else if (a === 'nova') openCapture();
   else if (a === 'filter') { tudoFilter = t.dataset.k; render(); }
   else if (a === 'area') { areaFilter = t.dataset.k; localStorage.setItem('sc-area', areaFilter); render(); }
   else if (a === 'meeting') openMeeting();
