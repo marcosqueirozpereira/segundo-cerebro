@@ -169,7 +169,7 @@ function openPerson(id, prefill = {}) {
     </div>
     <button class="big" id="pSave">Salvar</button>
     ${it ? `<div class="row2" style="margin-top:var(--e2)">
-      <button class="big ghost" id="pMsg"><i class="ic i-cake"></i> Mensagem (IA)</button>
+      <button class="big ghost" id="pMsg"><i class="ic i-cake"></i> Parabéns</button>
       <a class="big ghost" id="pWa" href="${waLink(m.tel)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none"><i class="ic i-message-circle"></i> WhatsApp</a></div>` : ''}
     ${cit.length ? `<p class="hint" style="margin:var(--e4) 2px var(--e2)">Registros que citam ${esc(m.nome.split(' ')[0])}:</p>${listHTML(cit)}` : ''}
     ${it ? '<button class="big danger" id="pDel">Excluir pessoa</button>' : ''}`, (s) => {
@@ -199,41 +199,104 @@ function openPerson(id, prefill = {}) {
   });
 }
 
-/* ---------- mensagem de aniversário: IA rascunha, você revisa e envia ---------- */
-const TONS = [['carinhosa', '<i class="ic i-heart"></i> Carinhosa'], ['pastoral', '<i class="ic i-hand-heart"></i> Pastoral'], ['curta', '<i class="ic i-zap"></i> Curta'], ['formal', '<i class="ic i-briefcase"></i> Formal']];
-function tomPadrao(m) { return m.area === 'igreja' ? 'pastoral' : m.area === 'trabalho' ? 'formal' : 'carinhosa'; }
+/* ---------- modelo padrão de aniversário ----------
+   Editado por você, fica num registro type='modelo' com meta.uso='niver' (sincroniza como as mensagens prontas).
+   Variáveis: {pessoa} primeiro nome do aniversariante, {saudacao} e {nome} (o seu, de Meus dados). */
+const NIVER_PADRAO = `{saudacao}, {pessoa}! 🎂
+
+Feliz aniversário! Louvo a Deus pela sua vida e por mais este ano que ele lhe concedeu.
+
+“Este é o dia que o SENHOR fez; exultemos e alegremo-nos nele.” (Salmo 118.24, NAA)
+
+Minha oração é que o Senhor renove as suas forças, guarde a sua família e faça você crescer na graça e no conhecimento de Jesus Cristo.
+
+Um abraço!`;
+const modeloNiverItem = () => cfgItems.filter((i) => i.type === 'modelo' && i.meta?.uso === 'niver').sort((a, b) => b.updatedAt - a.updatedAt)[0];
+const modeloNiver = () => modeloNiverItem()?.meta?.texto || NIVER_PADRAO;
+// "Pr. João Silva" → "Pr. João"; "Ana Paula Souza" → "Ana"
+function primeiroNome(nome) {
+  const p = String(nome || '').trim().split(/\s+/);
+  return p.length > 1 && /^(pr|pra|pastor|pastora|dr|dra|dona|seu|sr|sra|irm[ãa]o?|ir|tio|tia|prof|profa)\.?$/i.test(p[0]) ? p[0] + ' ' + p[1] : p[0] || '';
+}
+function textoNiver(modelo, m) {
+  const auto = { ...autoVars(), pessoa: primeiroNome(m.nome) };
+  let t = String(modelo);
+  if (!auto.nome) t = t.replace(/,?\s*\{nome\}\s*$/i, '!'); // sem "Meus dados": termina em "Um abraço!"
+  return t.replace(VAR_RE, (_, k, padrao) => { return auto[semAcento(k)] || padrao || ''; }).trim();
+}
+function openModeloNiver(depois) {
+  const cur = modeloNiverItem(), ex = { nome: 'Ana Paula' };
+  openSheet(`<h3><i class="ic i-cake"></i> Modelo de aniversário</h3>
+    <p class="hint">O nome de cada aniversariante entra sozinho no lugar de <b>{pessoa}</b>.</p>
+    <textarea class="cap" id="nvTx" style="min-height:220px">${esc(modeloNiver())}</textarea>
+    <div class="chips" id="nvVars">${[['pessoa', 'Nome da pessoa'], ['saudacao', 'Bom dia / Boa tarde'], ['nome', 'Meu nome']].map(([k, l]) => `<button class="chip" data-v="${k}"><i class="ic i-plus"></i> ${l}</button>`).join('')}</div>
+    <p class="hint" style="margin-top:var(--e3)">Como fica:</p>
+    <div class="quote" id="nvPrev" style="white-space:pre-wrap;font-style:normal"></div>
+    <button class="big" id="nvSalvar">Salvar modelo</button>
+    <button class="big ghost" id="nvOrig">Voltar ao texto original</button>`, (s) => {
+    const tx = $('#nvTx', s);
+    const pintar = () => { $('#nvPrev', s).textContent = textoNiver(tx.value, ex); };
+    tx.addEventListener('input', pintar); pintar();
+    $('#nvVars', s).onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; tx.setRangeText(`{${b.dataset.v}}`, tx.selectionStart, tx.selectionEnd, 'end'); tx.focus(); pintar(); };
+    $('#nvOrig', s).onclick = () => { tx.value = NIVER_PADRAO; pintar(); toast('Texto original de volta. Toque em Salvar.'); };
+    $('#nvSalvar', s).onclick = async () => {
+      const texto = tx.value.trim(); if (!texto) { toast('Escreva a mensagem'); return; }
+      const meta = { emoji: '🎂', titulo: 'Parabéns de aniversário', uso: 'niver', texto, tel: '' };
+      await dbPut(cur ? { ...cur, meta, updatedAt: Date.now() } : novoRegistro('modelo', '🎂 Mensagem pronta: Parabéns de aniversário', meta));
+      closeSheet(); await refresh(); toast('Modelo salvo'); if (depois) setTimeout(depois, 450);
+    };
+  });
+}
+// Mensagens prontas → Parabéns: escolhe para quem
+function openEscolherAniversariante() {
+  const ps = items.filter((i) => i.type === 'pessoa' && metaP(i).niver).sort((a, b) => diasAte(metaP(a).niver) - diasAte(metaP(b).niver)).slice(0, 10);
+  openSheet(`<h3><i class="ic i-cake"></i> Parabéns para quem?</h3>
+    ${ps.length ? `<div class="list">${ps.map((p) => `<button class="row" style="width:100%;text-align:left;--c:${diasAte(metaP(p).niver) === 0 ? NIVER_CORES.hoje : NIVER_CORES.breve}" data-act="niver" data-id="${p.id}"><span class="ico"><i class="ic i-cake"></i></span>
+      <span class="main"><b class="title" style="display:block">${esc(nomeP(p))}</b><span class="meta">${fmtNiver(metaP(p).niver).slice(0, 5)} · ${quandoNiver(diasAte(metaP(p).niver))}</span></span></button>`).join('')}</div>`
+    : '<div class="empty">Ninguém com aniversário cadastrado ainda.</div>'}
+    <button class="big ghost" data-act="novapessoa" style="margin-top:var(--e3)"><i class="ic i-plus"></i> Cadastrar pessoa</button>`);
+}
+
+/* ---------- mensagem de aniversário: sai do modelo padrão; a IA só escreve se você pedir ---------- */
+const TONS = [['carinhosa', '<i class="ic i-heart"></i> IA carinhosa'], ['pastoral', '<i class="ic i-hand-heart"></i> IA pastoral'], ['curta', '<i class="ic i-zap"></i> IA curta'], ['formal', '<i class="ic i-briefcase"></i> IA formal']];
 function openBdayMsg(id) {
   const it = items.find((i) => i.id === id); if (!it) return;
   const m = metaP(it);
-  let tom = tomPadrao(m), gerando = false;
+  let tom = 'modelo', gerando = false;
   const idade = m.niver ? idadeFaz(m.niver) : null, n = m.niver ? diasAte(m.niver) : null;
   openSheet(`
     <h3><i class="ic i-cake"></i> Mensagem para ${esc(m.nome)}</h3>
     <p class="hint" style="margin-top:-4px">${m.niver ? `${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}` : 'sem data de aniversário'}${m.rel ? ' · ' + esc(m.rel) : ''}</p>
-    <div class="chips" id="mTom">${TONS.map(([k, l]) => `<button class="chip ${k === tom ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="chips" id="mTom">${[['modelo', '<i class="ic i-file-text"></i> Meu modelo'], ...TONS].map(([k, l]) => `<button class="chip ${k === tom ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
     <input type="text" id="mExtra" placeholder="Algo a incluir? (opcional) ex.: lembrar da viagem dele" style="width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e2)">
-    <textarea class="cap" id="mTxt" style="min-height:170px" placeholder="A IA escreve aqui. Você pode editar à vontade."></textarea>
+    <textarea class="cap" id="mTxt" style="min-height:300px" placeholder="A mensagem aparece aqui. Você pode editar à vontade."></textarea>
     <p class="hint" id="mInfo"></p>
-    <div class="row2"><button class="big ghost" id="mGen"><i class="ic i-sparkles"></i> Escrever com IA</button><button class="big ghost" id="mCopy"><i class="ic i-copy"></i> Copiar</button></div>
+    <div class="row2"><button class="big ghost" id="mEdit"><i class="ic i-pencil"></i> Editar modelo</button><button class="big ghost" id="mGen"><i class="ic i-sparkles"></i> Escrever com IA</button><button class="big ghost" id="mCopy"><i class="ic i-copy"></i> Copiar</button></div>
     <a class="big" id="mSend" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:var(--e2)"><i class="ic i-message-circle"></i> Abrir no WhatsApp para enviar</a>
     <p class="hint" style="text-align:center;margin-top:var(--e2)">${waNumero(m.tel) ? 'Abre a conversa com a mensagem pronta. Você confere e toca em enviar lá.' : 'Sem número cadastrado: o WhatsApp vai pedir para escolher o contato.'}</p>`, (s) => {
     const txt = $('#mTxt', s), info = $('#mInfo', s), gen = $('#mGen', s), send = $('#mSend', s);
     const upd = () => { send.href = waLink(m.tel, txt.value.trim()); };
     txt.addEventListener('input', upd);
+    // mostra só o que serve para a opção escolhida
+    const modo = () => { const ia = tom !== 'modelo'; $('#mExtra', s).classList.toggle('hidden', !ia); gen.classList.toggle('hidden', !ia); $('#mEdit', s).classList.toggle('hidden', ia); };
+    const usarModelo = () => { txt.value = textoNiver(modeloNiver(), m); upd(); info.textContent = 'Saiu do seu modelo. Dá para mudar só esta antes de enviar.'; };
     const escrever = async () => {
       if (gerando) return;
+      const pedido = tom;
       if (!session || !navigator.onLine) { info.textContent = 'Sem internet/IA agora — escreva você mesmo e envie.'; return; }
       gerando = true; gen.disabled = true; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrevendo…'; info.textContent = '';
       try {
         await new Promise((r) => { if (it._dirty) { sync().finally(r); } else r(); });
         const r = await callIA('mensagem', { pessoa_id: it.id, tom, extra: $('#mExtra', s).value.trim() });
+        if (tom !== pedido) return; // você trocou de opção enquanto a IA escrevia
         txt.value = r.mensagem || ''; upd();
         info.textContent = r.usou ? `Usei: ${r.usou}. Revise antes de enviar.` : 'Revise antes de enviar.';
       } catch (e) {
-        info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
-      } finally { gerando = false; gen.disabled = false; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrever outra'; }
+        if (tom === pedido) info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
+      } finally { gerando = false; gen.disabled = false; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrever outra'; if (tom !== pedido && tom !== 'modelo') escrever(); }
     };
-    $('#mTom', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; tom = b.dataset.k; s.querySelectorAll('#mTom .chip').forEach((c) => c.classList.toggle('on', c === b)); escrever(); };
+    $('#mTom', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; tom = b.dataset.k; s.querySelectorAll('#mTom .chip').forEach((c) => c.classList.toggle('on', c === b)); modo(); if (tom === 'modelo') usarModelo(); else escrever(); };
+    $('#mEdit', s).onclick = () => openModeloNiver(() => openBdayMsg(id));
     gen.onclick = escrever;
     $('#mCopy', s).onclick = async () => { try { await navigator.clipboard.writeText(txt.value); toast('Copiado'); } catch (e) { txt.select(); } };
     send.onclick = async (e) => {
@@ -242,11 +305,11 @@ function openBdayMsg(id) {
       const ano = new Date().getFullYear(), antes = m.parabens;
       if (n === 0 || (n !== null && n >= 360)) { // é hoje (ou foi há poucos dias): marca como enviada
         await salvarPessoa(it, { parabens: ano });
-        setTimeout(() => { closeSheet(); refresh(); toast('Marquei como enviada ', 'Desfazer', async () => { await salvarPessoa(items.find((i) => i.id === id), { parabens: antes || null }); refresh(); }); }, 600);
+        setTimeout(() => { closeSheet(); refresh(); toast('Marquei como enviada', 'Desfazer', async () => { await salvarPessoa(items.find((i) => i.id === id), { parabens: antes || null }); refresh(); }); }, 600);
       }
     };
     upd();
-    if (session && navigator.onLine) escrever(); else info.textContent = 'Escreva a mensagem e envie.';
+    modo(); usarModelo();
   });
 }
 

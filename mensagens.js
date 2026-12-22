@@ -20,7 +20,7 @@ const PERFIL_CAMPOS = [
 ];
 const perfilItem = () => cfgItems.find((i) => i.type === 'perfil');
 const meuPerfil = () => (perfilItem() && perfilItem().meta) || {};
-const modelos = () => cfgItems.filter((i) => i.type === 'modelo').sort((a, b) => (a.meta?.titulo || '').localeCompare(b.meta?.titulo || '', 'pt-BR'));
+const modelos = () => cfgItems.filter((i) => i.type === 'modelo' && i.meta?.uso !== 'niver').sort((a, b) => (a.meta?.titulo || '').localeCompare(b.meta?.titulo || '', 'pt-BR'));
 
 function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 const VAR_RE = /\{([\p{L}\d_]+)(?:=([^}]*))?\}/gu;
@@ -63,6 +63,9 @@ function openMensagens() {
   const ms = modelos();
   openSheet(`<h3><i class="ic i-message-circle"></i> Mensagens prontas</h3>
     <p class="hint">Toque numa mensagem: ela é preenchida com os seus dados e abre no WhatsApp para você enviar.</p>
+    <div style="display:flex;gap:var(--e2);margin:var(--e2) 0">
+        <button class="big ghost" id="niverUsar" style="flex:1;text-align:left"><i class="ic i-cake"></i> Parabéns de aniversário</button>
+        <button class="big ghost" id="niverEditar" style="width:56px" aria-label="Editar modelo de aniversário"><i class="ic i-pencil"></i></button></div>
     ${ms.length ? ms.map((m) => `<div style="display:flex;gap:var(--e2);margin:var(--e2) 0">
         <button class="big ghost" data-usar="${m.id}" style="flex:1;text-align:left">${esc(m.meta?.emoji || '💬')} ${esc(m.meta?.titulo || 'Mensagem')}</button>
         <button class="big ghost" data-editar="${m.id}" style="width:56px" aria-label="Editar"><i class="ic i-pencil"></i></button></div>`).join('')
@@ -72,6 +75,8 @@ function openMensagens() {
     <button class="big ghost" id="perfil" style="margin-top:var(--e3)"><i class="ic i-user-round"></i> Meus dados${meuPerfil().nome ? ' · ' + esc(meuPerfil().nome) : ' (preencher)'}</button>`, (s) => {
     s.querySelectorAll('[data-usar]').forEach((b) => (b.onclick = () => openUsarModelo(b.dataset.usar)));
     s.querySelectorAll('[data-editar]').forEach((b) => (b.onclick = () => openEditarModelo(b.dataset.editar)));
+    $('#niverUsar', s).onclick = openEscolherAniversariante;
+    $('#niverEditar', s).onclick = () => openModeloNiver(openMensagens);
     $('#nova', s).onclick = () => openEditarModelo(null);
     $('#perfil', s).onclick = () => openPerfil();
     const ex = $('#exAgua', s);
@@ -150,7 +155,7 @@ function openPerfil(depois) {
     $('#salvar', s).onclick = async () => {
       const meta = Object.fromEntries(PERFIL_CAMPOS.map(([k]) => [k, $('#p_' + k, s).value.trim()]));
       const cur = perfilItem();
-      await dbPut(cur ? { ...cur, meta, text: '<i class="ic i-user-round"></i> Meus dados', updatedAt: Date.now() } : novoRegistro('perfil', '<i class="ic i-user-round"></i> Meus dados', meta));
+      await dbPut(cur ? { ...cur, meta, text: '👤 Meus dados', updatedAt: Date.now() } : novoRegistro('perfil', '👤 Meus dados', meta));
       closeSheet(); await refresh(); toast('Dados salvos');
       setTimeout(depois || openMensagens, 450);
     };
