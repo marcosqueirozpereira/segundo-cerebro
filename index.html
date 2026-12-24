@@ -2074,7 +2074,7 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
     <div class="msg ${ok ? 'ok' : 'err'}" id="lmsg">${esc(msg)}</div>
     <button class="big" type="submit">${isNew ? 'Criar conta' : isReset ? 'Enviar link' : 'Entrar'}</button>
     ${mode === 'entrar' && window.PublicKeyCredential && sb.auth.signInWithPasskey ? '<button type="button" class="big ghost" id="pkIn"><i class="ic i-scan-face"></i> Entrar com Face ID</button>' : ''}
-    ${mode !== 'entrar' ? '<button type="button" class="linkbtn" data-m="entrar">Já tenho conta — entrar</button>' : '<button type="button" class="linkbtn" data-m="criar">Criar conta</button><button type="button" class="linkbtn" data-m="senha" style="font-weight:600;color:var(--muted)">Esqueci a senha</button>'}
+    ${mode !== 'entrar' ? '<button type="button" class="linkbtn" data-m="entrar">Já tenho conta — entrar</button>' : (CFG.cadastroAberto ? '<button type="button" class="linkbtn" data-m="criar">Criar conta</button>' : '') + '<button type="button" class="linkbtn" data-m="senha" style="font-weight:600;color:var(--muted)">Esqueci a senha</button>'}
   </form>`;
   $('#app').querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => showLogin(b.dataset.m)));
   const pkIn = $('#pkIn');
