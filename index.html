@@ -2105,11 +2105,24 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
 }
 
 function askNewPassword(titulo = 'Nova senha') {
-  openSheet(`<h3><i class="ic i-key-round"></i> ${esc(titulo)}</h3><p class="hint">É com ela e o seu e-mail que você entra em outro aparelho.</p><input type="password" id="np" placeholder="nova senha (mín. 8)" minlength="8" autocomplete="new-password"
-    style="width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--bg)"><button class="big" id="ok">Salvar senha</button>`, (s) => {
-    $('#ok', s).onclick = async () => {
-      const v = $('#np', s).value; if (v.length < 8) return toast('Use pelo menos 8 caracteres');
+  const email = (session && session.user && session.user.email) || '';
+  // o navegador abre a sugestão de senha logo abaixo do campo: o espaço reservado ali evita que ela cubra o botão
+  openSheet(`<form id="npf"><h3><i class="ic i-key-round"></i> ${esc(titulo)}</h3>
+    <input type="text" name="username" autocomplete="username" value="${esc(email)}" class="hidden" tabindex="-1" aria-hidden="true">
+    <input type="password" id="np" name="new-password" placeholder="nova senha (mín. 8)" autocomplete="new-password" aria-label="Nova senha"
+      style="width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--bg)">
+    <div style="min-height:200px;padding-top:var(--e3)">
+      <label class="toggle"><input type="checkbox" id="npVer"><span>Mostrar a senha</span></label>
+      <p class="hint">É com ela e o seu e-mail que você entra em outro aparelho.</p>
+      <p class="hint">O navegador sugeriu uma senha? Pode aceitar, ou só continuar digitando a sua.</p></div>
+    <button class="big" id="ok" type="submit">Salvar senha</button></form>`, (s) => {
+    $('#npVer', s).onchange = (e) => { $('#np', s).type = e.target.checked ? 'text' : 'password'; };
+    $('#npf', s).onsubmit = async (e) => {
+      e.preventDefault();
+      const v = $('#np', s).value, b = $('#ok', s); if (v.length < 8) return toast('Use pelo menos 8 caracteres');
+      b.disabled = true;
       const { error } = await sb.auth.updateUser({ password: v });
+      b.disabled = false;
       if (error) toast(/different|same/i.test(error.message || '') ? 'Escolha uma senha diferente da atual' : /reauth|recent/i.test(error.message || '') ? 'Saia, entre de novo e troque a senha em seguida' : 'Não consegui salvar a senha');
       else { closeSheet(); toast('Senha salva'); }
     };
