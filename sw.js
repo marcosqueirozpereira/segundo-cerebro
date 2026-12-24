@@ -1,14 +1,15 @@
 /* Segundo Cérebro — service worker
    - Offline: guarda os arquivos do app em cache.
    - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
-const CACHE = 'sc-v20';
+const CACHE = 'sc-v21';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js', './pessoas.js', './mensagens.js', './casa.js', './icones.css',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
 ];
 
+// cache: 'reload' busca do servidor: o navegador guarda cópias por 10 min e instalaria a tela velha
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -25,8 +26,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-    const network = fetch(req).then((res) => {
+    const nav = req.mode === 'navigate';
+    const cached = await cache.match(nav ? './index.html' : req); // a tela é sempre o index.html, o mesmo que é atualizado abaixo
+    const network = fetch(nav ? req.url : req, { cache: 'no-cache' }).then((res) => {
       if (res && res.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, res.clone());
       return res;
     }).catch(() => null);
