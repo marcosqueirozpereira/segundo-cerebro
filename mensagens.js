@@ -5,7 +5,8 @@
    Variáveis no texto: {saudacao} {nome} {endereco} {telefone} {pix} {data}
    Qualquer outra {variavel} é perguntada na hora; {variavel=padrão} já vem preenchida. */
 
-const CFG_TYPES = new Set(['modelo', 'perfil']);
+// compra, estoque, remedio e dose: ver casa.js
+const CFG_TYPES = new Set(['modelo', 'perfil', 'compra', 'estoque', 'remedio', 'dose']);
 let cfgItems = [];
 function separarCfg(all) {
   cfgItems = all.filter((i) => CFG_TYPES.has(i.type));
@@ -17,9 +18,16 @@ const PERFIL_CAMPOS = [
   ['endereco', 'Endereço', 'Rua, número, apto…'],
   ['telefone', 'Telefone', '(81) 9…'],
   ['pix', 'Chave Pix', 'e-mail, CPF ou telefone'],
+  ['sobre', 'Quem é você (ajuda a IA)', 'Ex.: professora, líder dos jovens na igreja'],
 ];
 const perfilItem = () => cfgItems.find((i) => i.type === 'perfil');
 const meuPerfil = () => (perfilItem() && perfilItem().meta) || {};
+// "eu", o nome de "Meus dados" ou o primeiro nome dele, com ou sem "Pr.", "Dra."…
+function souEu(quem) {
+  const limpo = (s) => norm(s).replace(/^(pr|pra|pastora?|dra?|sra?|prof|profa)\.?\s+/, '').trim();
+  const q = limpo(quem), n = limpo(meuPerfil().nome);
+  return q === 'eu' || (!!n && !!q && (q === n || q === n.split(/\s+/)[0]));
+}
 const modelos = () => cfgItems.filter((i) => i.type === 'modelo' && i.meta?.uso !== 'niver').sort((a, b) => (a.meta?.titulo || '').localeCompare(b.meta?.titulo || '', 'pt-BR'));
 
 function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
@@ -58,6 +66,11 @@ function novoRegistro(type, text, meta) {
   return { id: uid(), type, text, tags: [], createdAt: now, updatedAt: now, due: null, status: null, notified: false, snoozes: 0, meta };
 }
 
+const MODELO_AGUA = {
+  emoji: '💧', titulo: 'Pedir galão de água', tel: '',
+  texto: '{saudacao}! Estou precisando de {quantidade=um} galão INDAIÁ de 20L.\n\nO pagamento será no pix.\n\nMeu endereço: {endereco}\n\n{nome}',
+};
+
 /* ---------- lista ---------- */
 function openMensagens() {
   const ms = modelos();
@@ -80,10 +93,7 @@ function openMensagens() {
     $('#nova', s).onclick = () => openEditarModelo(null);
     $('#perfil', s).onclick = () => openPerfil();
     const ex = $('#exAgua', s);
-    if (ex) ex.onclick = () => openEditarModelo(null, {
-      emoji: '💧', titulo: 'Pedir galão de água', tel: '',
-      texto: '{saudacao}! Estou precisando de {quantidade=um} galão INDAIÁ de 20L.\n\nO pagamento será no pix.\n\nMeu endereço: {endereco}\n\n{nome}',
-    });
+    if (ex) ex.onclick = () => openEditarModelo(null, MODELO_AGUA);
   });
 }
 
@@ -148,7 +158,7 @@ function openEditarModelo(id, base) {
 function openPerfil(depois) {
   const p = meuPerfil();
   openSheet(`<h3><i class="ic i-user-round"></i> Meus dados</h3>
-    <p class="hint">Usados nas mensagens prontas. Ficam só na sua conta.</p>
+    <p class="hint">Usados nas mensagens prontas. O nome e “Quem é você” também vão para a IA quando você a usa.</p>
     ${PERFIL_CAMPOS.map(([k, l, ph]) => `<label class="hint" style="display:block;margin-top:var(--e2)">${l}</label>
       ${k === 'endereco' ? `<textarea id="p_${k}" rows="2" placeholder="${ph}" style="width:100%">${esc(p[k] || '')}</textarea>` : `<input id="p_${k}" placeholder="${ph}" value="${esc(p[k] || '')}" style="width:100%">`}`).join('')}
     <button class="big" id="salvar" style="margin-top:var(--e4)">Salvar</button>`, (s) => {

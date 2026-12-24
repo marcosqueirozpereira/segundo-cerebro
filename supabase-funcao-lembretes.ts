@@ -240,7 +240,7 @@ async function digest(modo: string, onlyUser?: string) {
     if (!onlyUser && p[modo] === false) continue;
     const since = new Date(now - 8 * DAY).toISOString();
     const { data: its } = await sb.from('items').select('id,type,text,tags,due,status,created_at')
-      .eq('user_id', u).eq('deleted', false)
+      .eq('user_id', u).eq('deleted', false).neq('type', 'dose') // remédio tem aviso próprio e não é tarefa
       .or(`status.eq.pendente,status.eq.naofiz,and(type.eq.reuniao,created_at.gte.${since})`)
       .limit(1000);
     let agenda: unknown[] = [];

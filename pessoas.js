@@ -130,7 +130,7 @@ function renderPessoas(chipsHTML) {
   const com = filt.filter((p) => metaP(p).niver).sort((a, b) => diasAte(metaP(a).niver) - diasAte(metaP(b).niver));
   const sem = filt.filter((p) => !metaP(p).niver).sort((a, b) => nomeP(a).localeCompare(nomeP(b), 'pt-BR'));
   return `
-  <header class="top"><h1>Pessoas<small>${todas.length} pessoa${todas.length === 1 ? '' : 's'} · ${todas.filter((p) => metaP(p).niver).length} com aniversário</small></h1></header>
+  <header class="top"><h1>Pessoas<small>${todas.length} pessoa${todas.length === 1 ? '' : 's'} · ${todas.filter((p) => metaP(p).niver).length} com aniversário</small></h1>${engrenagem()}</header>
   ${areaBar()}
   <div class="chips">${chipsHTML}</div>
   <div class="row2" style="margin:var(--e3) 0"><button class="big" data-act="novapessoa"><i class="ic i-plus"></i> Pessoa</button><button class="big ghost" data-act="vcf"><i class="ic i-contact"></i> Importar contatos</button></div>
@@ -293,7 +293,7 @@ function openBdayMsg(id) {
         txt.value = r.mensagem || ''; upd();
         info.textContent = r.usou ? `Usei: ${r.usou}. Revise antes de enviar.` : 'Revise antes de enviar.';
       } catch (e) {
-        if (tom === pedido) info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
+        if (tom === pedido) info.textContent = e.message === 'sem_chave' ? 'IA não ligada — veja Ajustes → Busca inteligente.' : e.message === 'limite_dia' ? 'Limite de mensagens com IA de hoje. Use o seu modelo ou tente amanhã.' : e.message === 'cota' ? 'Limite do Gemini agora — tente em 1 min.' : 'Não consegui escrever agora (' + e.message + ').';
       } finally { gerando = false; gen.disabled = false; gen.innerHTML = '<i class="ic i-sparkles"></i> Escrever outra'; if (tom !== pedido && tom !== 'modelo') escrever(); }
     };
     $('#mTom', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; tom = b.dataset.k; s.querySelectorAll('#mTom .chip').forEach((c) => c.classList.toggle('on', c === b)); modo(); if (tom === 'modelo') usarModelo(); else escrever(); };

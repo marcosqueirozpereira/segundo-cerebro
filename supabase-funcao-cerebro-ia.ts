@@ -28,6 +28,32 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 class Cota extends Error {}
+class LimiteDia extends Error {}
+
+/* ---------- limite por pessoa, por dia (a chave do Gemini é uma só) ----------
+   A conta do dono da chave não tem limite: ver ia_sem_limite em supabase-etapa2.sql */
+const LIMITES: Record<string, number> = { perguntar: 30, mensagem: 15, ata: 5, indexar: 3000 }; // indexar: em trechos de ~1200 letras
+async function consumir(user: string, acao: string, n = 1) {
+  const { data, error } = await sb.rpc('ia_consumir', { p_user: user, p_acao: acao, p_n: n, p_lim: LIMITES[acao] });
+  if (error) throw error;
+  return data === true;
+}
+// conta o uso antes de chamar o Gemini e devolve se der erro
+async function comLimite<T>(user: string, acao: string, fn: () => Promise<T>) {
+  if (!(await consumir(user, acao))) throw new LimiteDia(acao);
+  try { return await fn(); } catch (e) { await consumir(user, acao, -1).catch(() => {}); throw e; }
+}
+
+/* ---------- quem é a pessoa: vem de "Meus dados" no app ---------- */
+type Dono = { nome: string; sobre: string };
+async function donoDe(user: string): Promise<Dono> {
+  const { data } = await sb.from('items').select('meta').eq('user_id', user).eq('type', 'perfil').eq('deleted', false)
+    .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+  const m = (data?.meta || {}) as { nome?: string; sobre?: string };
+  const limpo = (s: unknown, max: number) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return { nome: limpo(m.nome, 80), sobre: limpo(m.sobre, 300) };
+}
+const FORA_DA_IA = '(compra,estoque,remedio,dose,modelo,perfil,pessoa)';
 
 /* ---------- Gemini ---------- */
 async function gemini(path: string, body: unknown) {
@@ -119,9 +145,10 @@ async function indexar(user: string, inclConf: boolean) {
       trechos(r.text).forEach((c, idx) => lote.push({ item_id: r.id, idx, content: c, item_updated_at: r.updated_at, doc: `${cab}\n${idx ? titulo(r.text) + ' (cont.)\n' : ''}${c}` }));
     }
     if (lote.length) {
+      if (!(await consumir(user, 'indexar', lote.length))) return { feitos, restantes: true, cota: true };
       let vecs: number[][];
       try { vecs = await embed(lote.map((x) => x.doc), 'RETRIEVAL_DOCUMENT'); }
-      catch (e) { if (e instanceof Cota) return { feitos, restantes: true, cota: true }; throw e; }
+      catch (e) { await consumir(user, 'indexar', -lote.length).catch(() => {}); if (e instanceof Cota) return { feitos, restantes: true, cota: true }; throw e; }
       await sb.from('chunks').delete().in('item_id', ir.map((r: { id: string }) => r.id));
       const ins = lote.map((x, k) => ({ user_id: user, item_id: x.item_id, idx: x.idx, content: x.content, item_updated_at: x.item_updated_at, embedding: JSON.stringify(vecs[k]) }));
       for (let k = 0; k < ins.length; k += 200) {
@@ -154,7 +181,7 @@ const SCHEMA_RESP = {
   required: ['resposta', 'achou', 'citacoes'],
 };
 
-async function perguntar(user: string, pergunta: string) {
+async function perguntar(user: string, pergunta: string, dono: Dono) {
   pergunta = String(pergunta || '').trim().slice(0, 1000);
   if (!pergunta) return { resposta: '', citacoes: [] };
   const [q] = await embed([pergunta], 'RETRIEVAL_QUERY');
@@ -165,7 +192,7 @@ async function perguntar(user: string, pergunta: string) {
   const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
   const ctx = fontes.map((f: { type: string; created_at: string; tags: string[]; content: string }, k: number) =>
     `[${k + 1}] (${TIPOS[f.type] || 'Nota'} de ${dataBR(f.created_at)}${f.tags?.length ? ', #' + f.tags.join(' #') : ''})\n${f.content}`).join('\n\n---\n\n');
-  const sys = `Você é o "segundo cérebro" do Marcos: responde perguntas sobre as anotações dele (igreja, trabalho, pessoal).
+  const sys = `Você é o "segundo cérebro" de ${dono.nome || 'uma pessoa'}: responde a essa pessoa sobre as anotações dela (igreja, trabalho, pessoal).${dono.sobre ? ` Sobre ela: ${dono.sobre}.` : ''}
 Regras:
 - Use SOMENTE as fontes abaixo. Se elas não respondem, achou=false e resposta vazia. Nunca invente.
 - Responda no idioma da pergunta, em até 5 frases ou uma lista curta, direto ao ponto.
@@ -196,7 +223,7 @@ const SCHEMA_ATA = {
         type: 'OBJECT',
         properties: {
           oque: { type: 'STRING' },
-          quem: { type: 'STRING', description: 'nome do responsável; vazio se for o Marcos' },
+          quem: { type: 'STRING', description: 'nome do responsável; vazio se for a pessoa dona da ata' },
           ate: { type: 'STRING', description: 'prazo em AAAA-MM-DD, ou vazio se não foi dito' },
         },
         required: ['oque', 'quem', 'ate'],
@@ -207,15 +234,15 @@ const SCHEMA_ATA = {
   required: ['titulo', 'presentes', 'resumo', 'pauta', 'decisoes', 'tarefas', 'pendencias'],
 };
 
-async function ata(transcricao: string, data: string, tituloDado: string) {
+async function ata(transcricao: string, data: string, tituloDado: string, dono: Dono) {
   const t = String(transcricao || '').trim().slice(0, 500_000);
   if (t.length < 40) throw new Error('transcrição muito curta');
   const dia = data ? new Date(data) : new Date();
   const quando = dia.toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const sys = `Você é a secretária do Marcos (pastor na IBMB e profissional de TI). Monte a ata de uma reunião a partir da transcrição.
+  const sys = `Você é a secretária de ${dono.nome || 'quem gravou a reunião'}${dono.sobre ? ` (${dono.sobre})` : ''}, a pessoa dona da ata. Monte a ata de uma reunião a partir da transcrição.
 - Escreva em português do Brasil, mesmo que a transcrição esteja em outro idioma.
 - Seja fiel: só o que foi dito. Frases curtas, uma ideia por item.
-- Tarefas: só compromissos concretos ("vou fazer", "fica com fulano"). "quem" vazio quando é o Marcos ou quem fala em 1ª pessoa no papel dele.
+- Tarefas: só compromissos concretos ("vou fazer", "fica com fulano"). "quem" vazio quando é a pessoa dona da ata${dono.nome ? ` (${dono.nome})` : ''} ou quem fala em 1ª pessoa no papel dela.
 - Prazos falados ("sexta", "semana que vem", "dia 10") viram datas AAAA-MM-DD contando a partir da data da reunião.
 - Transcrições automáticas têm erros: corrija nomes e palavras óbvias pelo contexto.
 A reunião foi em ${quando}.${tituloDado ? ` Título sugerido: ${tituloDado}.` : ''}`;
@@ -233,11 +260,11 @@ const SCHEMA_MSG = {
 };
 const TOM: Record<string, string> = {
   carinhosa: 'calorosa e afetuosa, de amigo próximo; 3 a 5 frases; pode ter 1 ou 2 emojis',
-  pastoral: 'de pastor para alguém da igreja: carinho, gratidão a Deus pela vida da pessoa e uma bênção; 3 a 5 frases; 1 emoji no máximo',
+  pastoral: 'de fé cristã, para alguém da igreja: carinho, gratidão a Deus pela vida da pessoa e uma bênção; 3 a 5 frases; 1 emoji no máximo',
   curta: 'curta e simpática, 1 ou 2 frases; 1 emoji',
   formal: 'cordial e profissional, para colega ou cliente; 2 ou 3 frases; sem emojis ou 1 discreto',
 };
-async function mensagem(user: string, incl: boolean, pessoaId: string, tom: string, extra: string) {
+async function mensagem(user: string, incl: boolean, pessoaId: string, tom: string, extra: string, dono: Dono) {
   const { data: p, error } = await sb.from('items').select('id,text,meta').eq('id', String(pessoaId || '')).eq('user_id', user).eq('type', 'pessoa').maybeSingle();
   if (error) throw error;
   if (!p) throw new Error('pessoa não encontrada (sincronize e tente de novo)');
@@ -246,7 +273,7 @@ async function mensagem(user: string, incl: boolean, pessoaId: string, tom: stri
   // anotações recentes que citam a pessoa (atendimentos só se liberados em Ajustes)
   const nomes = nome.split(/\s+/).filter((w) => w.length > 2);
   const chave = nomes.slice(0, 2).join(' ') || nome;
-  let q = sb.from('items').select('type,text,created_at').eq('user_id', user).eq('deleted', false).neq('type', 'pessoa')
+  let q = sb.from('items').select('type,text,created_at').eq('user_id', user).eq('deleted', false).not('type', 'in', FORA_DA_IA)
     .ilike('text', `%${chave.replace(/[%_]/g, '')}%`).order('created_at', { ascending: false }).limit(6);
   if (!incl) q = q.neq('type', 'atendimento');
   const { data: rel } = await q;
@@ -255,16 +282,16 @@ async function mensagem(user: string, incl: boolean, pessoaId: string, tom: stri
   const mm = String(m.niver || '').match(/^(\d{4})-/);
   const anoSP = Number(new Date().toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 4));
   const idade = mm ? anoSP - Number(mm[1]) : null;
-  const sys = `Você escreve, pelo Marcos, uma mensagem de aniversário para mandar no WhatsApp. Marcos é pastor na Igreja Batista Memorial de Belém (IBMB), em Recife, e trabalha com TI.
+  const sys = `Você escreve, no lugar de ${dono.nome || 'quem usa o app'}, uma mensagem de aniversário para mandar no WhatsApp.${dono.sobre ? ` Sobre quem envia: ${dono.sobre}.` : ' Não invente nada sobre quem envia (profissão, igreja, cargo).'}
 Regras:
-- Português do Brasil, em 1ª pessoa, como o próprio Marcos escreveria. Comece com o primeiro nome da pessoa (ou apelido, se houver nos detalhes).
+- Português do Brasil, em 1ª pessoa, como a própria pessoa escreveria. Comece com o primeiro nome da pessoa (ou apelido, se houver nos detalhes).
 - Tom: ${TOM[tom] || TOM.carinhosa}.
 - Use no máximo 1 ou 2 detalhes pessoais dos dados abaixo, só se combinarem com aniversário (família, conquista recente, algo que ela gosta). Nunca invente fatos. Nunca mencione doença, luto, problemas, pedidos de oração sigilosos ou assuntos de atendimento pastoral.
 - Não transcreva versículos bíblicos. Se o tom for pastoral, pode citar só a referência (ex.: Nm 6.24-26) junto de uma bênção escrita com suas palavras.
 - Não cite a idade, a não ser que seja um marco redondo (18, 30, 40, 50…) e o tom não seja formal.
 - Sem hashtags, sem assinatura, sem aspas.`;
   const dados = `PESSOA: ${nome}
-${m.rel ? 'Quem é: ' + m.rel + '\n' : ''}${idade ? 'Faz ' + idade + ' anos.\n' : ''}${m.notas ? 'Detalhes do convívio:\n' + String(m.notas).slice(0, 2000) + '\n' : ''}${anot ? '\nAnotações recentes que citam a pessoa:\n' + anot + '\n' : ''}${extra ? '\nPEDIDO DO MARCOS PARA ESTA MENSAGEM: ' + String(extra).slice(0, 300) + '\n' : ''}`;
+${m.rel ? 'Quem é: ' + m.rel + '\n' : ''}${idade ? 'Faz ' + idade + ' anos.\n' : ''}${m.notas ? 'Detalhes do convívio:\n' + String(m.notas).slice(0, 2000) + '\n' : ''}${anot ? '\nAnotações recentes que citam a pessoa:\n' + anot + '\n' : ''}${extra ? '\nPEDIDO DE QUEM ENVIA PARA ESTA MENSAGEM: ' + String(extra).slice(0, 300) + '\n' : ''}`;
   const r = await gerar(sys, dados, SCHEMA_MSG);
   return { mensagem: String(r.mensagem || '').trim(), usou: String(r.usou || '').trim() };
 }
@@ -288,11 +315,12 @@ Deno.serve(async (req) => {
     }
     if (!KEY) return json({ error: 'sem_chave' }, 400);
     if (body.acao === 'indexar') return json(await indexar(user, incl));
-    if (body.acao === 'perguntar') return json(await perguntar(user, body.pergunta));
-    if (body.acao === 'mensagem') return json(await mensagem(user, incl, body.pessoa_id, body.tom, body.extra));
-    if (body.acao === 'ata') return json(await ata(body.transcricao, body.data, body.titulo));
+    if (body.acao === 'perguntar') return json(await comLimite(user, 'perguntar', async () => perguntar(user, body.pergunta, await donoDe(user))));
+    if (body.acao === 'mensagem') return json(await comLimite(user, 'mensagem', async () => mensagem(user, incl, body.pessoa_id, body.tom, body.extra, await donoDe(user))));
+    if (body.acao === 'ata') return json(await comLimite(user, 'ata', async () => ata(body.transcricao, body.data, body.titulo, await donoDe(user))));
     return json({ error: 'ação desconhecida' }, 400);
   } catch (e) {
+    if (e instanceof LimiteDia) return json({ error: 'limite_dia' }, 429);
     if (e instanceof Cota) return json({ error: 'cota' }, 429);
     return json({ error: String((e as Error).message || e) }, 500);
   }

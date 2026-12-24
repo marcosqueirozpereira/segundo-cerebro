@@ -1,9 +1,9 @@
 /* Segundo Cérebro — service worker
    - Offline: guarda os arquivos do app em cache.
    - Notificações: trata os botões "Feito" e "+1h" direto no banco (IndexedDB). */
-const CACHE = 'sc-v19';
+const CACHE = 'sc-v20';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js', './pessoas.js', './mensagens.js', './icones.css',
+  './', './index.html', './manifest.webmanifest', './config.js', './supabase.js', './parsewhen.js', './pessoas.js', './mensagens.js', './casa.js', './icones.css',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'
 ];
 
@@ -101,10 +101,11 @@ self.addEventListener('push', (e) => {
     e.waitUntil(self.registration.showNotification(d.title, o).catch(() => { delete o.actions; return self.registration.showNotification(d.title, o); }));
     return;
   }
+  const dose = String(d.id || '').startsWith('dose-'); // remédio (casa.js)
   const opts = {
-    body: 'Você fez? Toque para responder', tag: d.id || 'lembrete', data: { id: d.id }, requireInteraction: true, renotify: true,
+    body: dose ? 'Já tomou? Toque para responder' : 'Você fez? Toque para responder', tag: d.id || 'lembrete', data: { id: d.id }, requireInteraction: true, renotify: true,
     icon: 'icon-192.png', badge: 'icon-192.png',
-    actions: [{ action: 'done', title: '✅ Feito' }, { action: 'snooze', title: '⏳ +1h' }],
+    actions: [{ action: 'done', title: dose ? '✅ Tomei' : '✅ Feito' }, { action: 'snooze', title: '⏳ +1h' }],
   };
   e.waitUntil((async () => {
     try { await self.registration.showNotification('⏰ ' + (d.title || 'Lembrete'), opts); }
