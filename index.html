@@ -1765,7 +1765,7 @@ async function openSettings() {
     ${installEvt && !isStandalone() ? '<button class="big ghost" id="inst"><i class="ic i-download"></i> Instalar o app</button>' : ''}
     <div class="sec"><b>Conta e backup</b> ${session ? `<span class="status ${syncState === 'err' ? 'warn' : 'ok'}"><span class="syncdot ${syncState}"></span>${syncState === 'err' ? 'sem conexão' : 'sincronizado'}</span>` : `<span class="status ${persisted ? 'ok' : 'warn'}">${persisted ? 'protegidos' : 'podem ser limpos'}</span>`}
     <p>${session ? `<b>${esc(session.user.email)}</b> · ${items.length} registro${items.length === 1 ? '' : 's'}` : `Tudo fica só neste aparelho (${items.length} registros). Faça backup de vez em quando.`}</p>
-    ${session ? '<div class="row2"><button class="big ghost" id="syncNow"><i class="ic i-refresh-cw"></i> Sincronizar</button><button class="big danger" id="logout">Sair</button></div>' : ''}
+    ${session ? '<div class="row2"><button class="big ghost" id="syncNow"><i class="ic i-refresh-cw"></i> Sincronizar</button><button class="big danger" id="logout">Sair</button></div><button class="big ghost" id="trocaSenha"><i class="ic i-key-round"></i> Trocar senha</button>' : ''}
     <div class="row2"><button class="big ghost" id="exp"><i class="ic i-download"></i> Exportar backup</button><button class="big ghost" id="imp"><i class="ic i-upload"></i> Importar</button></div>
     <input type="file" id="file" accept="application/json,.json" class="hidden">
     ${session ? `<details class="help"><summary>Como funciona</summary><p>Suas anotações ficam salvas na nuvem e neste aparelho, e o app funciona sem internet.${lastSyncAt ? ' Última sincronização: ' + whenLabel(lastSyncAt) + '.' : ''}</p></details>` : ''}</div>
@@ -1873,6 +1873,7 @@ async function openSettings() {
     };
     const orv = $('#openRev', s); if (orv) orv.onclick = () => { closeSheet(); setTimeout(openReview, 250); };
     const sn = $('#syncNow', s); if (sn) sn.onclick = async () => { await sync(true); openSettings(); };
+    const ts = $('#trocaSenha', s); if (ts) ts.onclick = () => askNewPassword('Trocar senha');
     const lo = $('#logout', s); if (lo) lo.onclick = signOut;
     $('#exp', s).onclick = () => {
       const data = JSON.stringify({ app: 'segundo-cerebro', version: 1, exportedAt: new Date().toISOString(), items: [...items, ...cfgItems] }, null, 2);
@@ -1956,6 +1957,9 @@ if ('serviceWorker' in navigator) {
 
 /* ---------- nuvem: Supabase (login, sincronização, push) ---------- */
 const CFG = window.SC_CONFIG || {};
+// link do e-mail (convite ou erro): lido antes, porque o login limpa o endereço
+const linkEmail = new URLSearchParams(location.hash.slice(1));
+let convite = linkEmail.get('type') === 'invite';
 const sb = CFG.supabaseUrl && CFG.supabaseKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'sc-auth' },
 }) : null;
@@ -2100,13 +2104,14 @@ function showLogin(mode = 'entrar', msg = '', ok = false) {
   };
 }
 
-function askNewPassword() {
-  openSheet(`<h3><i class="ic i-key-round"></i> Nova senha</h3><input type="password" id="np" placeholder="nova senha (mín. 8)" minlength="8" autocomplete="new-password"
+function askNewPassword(titulo = 'Nova senha') {
+  openSheet(`<h3><i class="ic i-key-round"></i> ${esc(titulo)}</h3><p class="hint">É com ela e o seu e-mail que você entra em outro aparelho.</p><input type="password" id="np" placeholder="nova senha (mín. 8)" minlength="8" autocomplete="new-password"
     style="width:100%;padding:var(--e4);border-radius:var(--r2);border:2px solid var(--line);background:var(--bg)"><button class="big" id="ok">Salvar senha</button>`, (s) => {
     $('#ok', s).onclick = async () => {
       const v = $('#np', s).value; if (v.length < 8) return toast('Use pelo menos 8 caracteres');
       const { error } = await sb.auth.updateUser({ password: v });
-      toast(error ? 'Não consegui trocar a senha' : 'Senha trocada'); if (!error) closeSheet();
+      if (error) toast(/different|same/i.test(error.message || '') ? 'Escolha uma senha diferente da atual' : /reauth|recent/i.test(error.message || '') ? 'Saia, entre de novo e troque a senha em seguida' : 'Não consegui salvar a senha');
+      else { closeSheet(); toast('Senha salva'); }
     };
   });
 }
@@ -2189,18 +2194,21 @@ async function startApp() {
   }
 }
 
+// quem chega pelo convite cria a senha logo na primeira vez
+function abrirApp() { const c = convite; convite = false; return startApp().then(() => { if (c) askNewPassword('Bem-vindo! Crie sua senha'); }); }
+
 (async function boot() {
   if (!sb) return startApp(); // sem config → modo só-local (igual à v1)
   sb.auth.onAuthStateChange((ev, s) => {
     session = s; shareSession(s);
-    if (ev === 'PASSWORD_RECOVERY') { startApp().then(askNewPassword); return; }
-    if (s && !appStarted) startApp();
+    if (ev === 'PASSWORD_RECOVERY') { startApp().then(() => askNewPassword()); return; }
+    if (s && !appStarted) abrirApp();
   });
   // A sessão fica guardada no aparelho: falha de rede NÃO desloga (só mostra a tela de entrada se nunca entrou).
   const { data } = await sb.auth.getSession();
   session = data.session;
-  if (session) { shareSession(session); startApp(); }
-  else if (!appStarted) showLogin();
+  if (session) { shareSession(session); abrirApp(); }
+  else if (!appStarted) showLogin('entrar', linkEmail.get('error') ? 'Esse link venceu ou já foi usado. Peça um novo a quem te convidou.' : '');
 })();
 addEventListener('online', () => sync());
 </script>
