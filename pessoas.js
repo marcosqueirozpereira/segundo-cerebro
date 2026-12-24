@@ -93,7 +93,7 @@ function personRowHTML(it) {
   const meta = m.niver
     ? `<span class="time" style="${hoje ? 'color:var(--brand-ink)' : ''}"><i class="ic i-cake"></i> ${fmtNiver(m.niver).slice(0, 5)} · ${quandoNiver(n)}${idade ? ` · faz ${idade}` : ''}</span>`
     : '<span>sem aniversário</span>';
-  return `<div class="row" style="--c:${hoje ? NIVER_CORES.hoje : TYPES.pessoa.color}">
+  return `<div class="row a-${m.area || 'pessoal'}">
     <span class="ico">${hoje ? '<i class="ic i-cake"></i>' : TYPES.pessoa.icon}</span>
     <div class="main" data-act="pessoa" data-id="${it.id}">
       <div class="title">${esc(nomeP(it))}</div>
@@ -104,20 +104,21 @@ function personRowHTML(it) {
 }
 
 // tela Hoje: aniversários de hoje (destaque) e dos próximos 7 dias
+const proximosNivers = () => pessoas().filter((p) => metaP(p).niver).map((p) => ({ p, n: diasAte(metaP(p).niver) })).filter((x) => x.n <= 7).sort((a, b) => a.n - b.n);
 function niverSection() {
-  const ps = pessoas().filter((p) => metaP(p).niver).map((p) => ({ p, n: diasAte(metaP(p).niver) })).filter((x) => x.n <= 7).sort((a, b) => a.n - b.n);
+  const ps = proximosNivers();
   if (!ps.length) return '';
   const hoje = ps.filter((x) => x.n === 0), breve = ps.filter((x) => x.n > 0);
   const ano = new Date().getFullYear();
   const cards = hoje.map(({ p }) => {
     const m = metaP(p), idade = idadeFaz(m.niver), ok = m.parabens === ano;
-    return `<button class="meetcard" data-act="${ok ? 'pessoa' : 'niver'}" data-id="${p.id}" style="border-left-color:${NIVER_CORES.hoje}">
+    return `<button class="meetcard" data-act="${ok ? 'pessoa' : 'niver'}" data-id="${p.id}">
       <span class="ico"><i class="ic i-cake"></i></span>
       <div><b>Hoje: ${esc(m.nome)}${idade ? ` faz ${idade}` : ''}</b>
       <span>${ok ? '<i class="ic i-circle-check"></i> Mensagem enviada' : '<i class="ic i-message-circle"></i> Toque para revisar a mensagem e mandar no WhatsApp'}</span></div></button>`;
   }).join('');
   const lista = breve.length ? `<div class="list">${breve.map(({ p }) => personRowHTML(p)).join('')}</div>` : '';
-  return `<section><h2><span class="dot" style="background:${NIVER_CORES.hoje}"></span>Aniversários</h2>${cards}${lista}</section>`;
+  return `<section id="sec-niver"><h2>Aniversários</h2>${cards}${lista}</section>`;
 }
 
 // aba Tudo → filtro Pessoas
