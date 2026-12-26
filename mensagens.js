@@ -28,7 +28,7 @@ function souEu(quem) {
   const q = limpo(quem), n = limpo(meuPerfil().nome);
   return q === 'eu' || (!!n && !!q && (q === n || q === n.split(/\s+/)[0]));
 }
-const modelos = () => cfgItems.filter((i) => i.type === 'modelo' && i.meta?.uso !== 'niver').sort((a, b) => (a.meta?.titulo || '').localeCompare(b.meta?.titulo || '', 'pt-BR'));
+const modelos = () => cfgItems.filter((i) => i.type === 'modelo' && !String(i.meta?.uso || '').startsWith('niver')).sort((a, b) => (a.meta?.titulo || '').localeCompare(b.meta?.titulo || '', 'pt-BR'));
 
 function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 const VAR_RE = /\{([\p{L}\d_]+)(?:=([^}]*))?\}/gu;
@@ -77,7 +77,7 @@ function openMensagens() {
   openSheet(`<h3><i class="ic i-message-circle"></i> Mensagens prontas</h3>
     <p class="hint">Toque numa mensagem: ela é preenchida com os seus dados e abre no WhatsApp para você enviar.</p>
     <div style="display:flex;gap:var(--e2);margin:var(--e2) 0">
-        <button class="big ghost" id="niverUsar" style="flex:1;text-align:left"><i class="ic i-cake"></i> Parabéns de aniversário</button>
+        <button class="big ghost" id="niverUsar" style="flex:1;text-align:left"><i class="ic i-cake"></i> Aniversário e casamento</button>
         <button class="big ghost" id="niverEditar" style="width:56px" aria-label="Editar modelo de aniversário"><i class="ic i-pencil"></i></button></div>
     ${ms.length ? ms.map((m) => `<div style="display:flex;gap:var(--e2);margin:var(--e2) 0">
         <button class="big ghost" data-usar="${m.id}" style="flex:1;text-align:left">${esc(m.meta?.emoji || '💬')} ${esc(m.meta?.titulo || 'Mensagem')}</button>

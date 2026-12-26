@@ -252,7 +252,7 @@ details.help ol{padding-left:var(--e4);margin:var(--e2) 0}
 .quote{background:var(--brand-soft);color:var(--ink);border-radius:var(--r2);padding:var(--e3) var(--e3);margin:var(--e2) 0;font-style:italic;line-height:1.4}
 .quote small{display:block;font-style:normal;font-weight:800;font-size:var(--t1);margin-bottom:2px}
 .drop{display:block;cursor:pointer;font-weight:700;border:2px dashed var(--line);border-radius:var(--r);padding:var(--e4);text-align:center;color:var(--muted);margin:var(--e2) 0}
-.pform label{display:block;font-weight:700;font-size:var(--t2);margin-bottom:var(--e3)}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e1);font-weight:400;font-size:var(--t3)}.pform .chips{margin-bottom:var(--e3)}.vlist{max-height:46vh;overflow:auto;margin:var(--e3) 0}
+.pform label{display:block;font-weight:700;font-size:var(--t2);margin-bottom:var(--e3)}.pform input[type=text],.pform input[type=tel]{display:block;width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);margin-top:var(--e1);font-weight:400;font-size:var(--t3)}.pform select{display:block;width:100%;padding:var(--e3);border-radius:var(--r2);border:2px solid var(--line);background:var(--card);color:inherit;margin-top:var(--e1);font-weight:400;font-size:var(--t3)}.pform .chips{margin-bottom:var(--e3)}.mesniver{margin:var(--e4) 2px var(--e2);font-weight:700}.vlist{max-height:46vh;overflow:auto;margin:var(--e3) 0}
 .meetcard.ask{flex-wrap:wrap}.meetcard.ask>div:first-of-type{flex:1;min-width:0}
 .meetcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--e2);width:100%}
 .meetcard .acts button{min-height:44px;border-radius:var(--r2);font-weight:700;font-size:var(--t2);background:var(--bg)}
@@ -739,7 +739,7 @@ function renderHoje() {
   const nivers = proximosNivers(), nh = nivers.filter((x) => x.n === 0), nv = nivers[0];
   const enviada = nv && nv.n === 0 && metaP(nv.p).parabens === d.getFullYear();
   const blNiver = !nv ? '<button class="bloco b-msg" data-act="msgs"><i class="ic i-message-circle"></i><b>Mensagens</b><span>Prontas para enviar</span></button>'
-    : `<button class="bloco b-niver" ${nh.length > 1 ? 'data-act="ir" data-alvo="sec-niver"' : `data-act="${nv.n === 0 && !enviada ? 'niver' : 'pessoa'}" data-id="${nv.p.id}"`}><i class="ic i-cake"></i><b>${nh.length > 1 ? nh.length + ' pessoas' : esc(primeiroNome(nomeP(nv.p)))}</b><span>${enviada && nh.length === 1 ? 'Mensagem enviada' : 'Aniversário ' + quandoNiver(nv.n)}</span></button>`;
+    : `<button class="bloco b-niver" ${nh.length > 1 ? 'data-act="ir" data-alvo="sec-niver"' : `data-act="${nv.n === 0 && !enviada ? 'niver' : 'pessoa'}" data-id="${nv.p.id}"`}><i class="ic i-cake"></i><b>${nh.length > 1 ? nh.length + (nh.some((x) => isCasal(metaP(x.p))) ? ' datas' : ' pessoas') : esc(chamarDe({ ...metaP(nv.p), nome: nomeP(nv.p) }))}</b><span>${enviada && nh.length === 1 ? 'Mensagem enviada' : (nh.length > 1 ? 'Aniversários' : festaDe(metaP(nv.p))) + ' ' + quandoNiver(nv.n)}</span></button>`;
 
   // áreas: contam o que ainda falta hoje, sem olhar o filtro ligado
   const filtro = areaFilter; areaFilter = 'todas';

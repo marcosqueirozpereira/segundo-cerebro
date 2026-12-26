@@ -228,12 +228,7 @@ async function digest(modo: string, onlyUser?: string) {
     const ps = p.niver !== false ? await pessoasDe(u) : [];
     const d0 = dayStart(now) + 12 * 3600e3; // meio-dia de hoje em Brasília (evita borda de fuso)
     if (modo === 'manha') {
-      for (const pe of ps.filter((x) => fazNoDia(x.meta!.niver!, d0))) {
-        const idade = idadeEm(pe.meta!.niver!, d0);
-        sent += await sendTo(u, { kind: 'digest', modo: 'niver', ids: [pe.id], url: `./?pessoa=${pe.id}&msg=1`,
-          title: `🎂 Hoje: aniversário de ${nomeDe(pe)}${idade ? ` (${idade})` : ''}`,
-          body: 'Toque para revisar a mensagem e mandar no WhatsApp' });
-      }
+      for (const l of mensagensDoDia(ps.filter((x) => fazNoDia(x.meta!.niver!, d0)), d0)) sent += await sendTo(u, avisoNiver(l, d0));
     }
     const amanha = modo === 'noite' ? ps.filter((x) => fazNoDia(x.meta!.niver!, d0 + DAY)) : [];
     const semana = modo === 'semana' ? ps.filter((x) => [1, 2, 3, 4, 5, 6, 7].some((k) => fazNoDia(x.meta!.niver!, d0 + k * DAY))) : [];
@@ -255,7 +250,7 @@ async function digest(modo: string, onlyUser?: string) {
 }
 
 /* ---------- aniversários (pessoas) ---------- */
-type Pessoa = { id: string; meta: { nome?: string; niver?: string | null; avisar?: boolean; parabens?: number } | null };
+type Pessoa = { id: string; meta: { nome?: string; niver?: string | null; avisar?: boolean; parabens?: number; tipo?: string; grupo?: string; resp?: string } | null };
 const spDate = (t: number) => new Date(t + OFFSET); // campos UTC = data em Brasília
 const mmdd = (t: number) => { const d = spDate(t); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -273,7 +268,29 @@ async function pessoasDe(u: string) {
   return ((data ?? []) as Pessoa[]).filter((p) => p.meta?.niver && p.meta?.avisar !== false);
 }
 const nomeDe = (p: Pessoa) => String(p.meta?.nome || 'alguém').slice(0, 60);
-const listaNomes = (ps: Pessoa[]) => ps.slice(0, 4).map(nomeDe).join(', ') + (ps.length > 4 ? ` +${ps.length - 4}` : '');
+const ehCasal = (p: Pessoa) => p.meta?.tipo === 'casal';
+// para onde vai a mensagem: mesma regra do app (destinoDe, em pessoas.js)
+function destinoDe(p: Pessoa, t: number) {
+  const g = p.meta?.grupo;
+  if (g !== 'auto') return g && ['igreja', 'jovens', 'pais'].includes(g) ? g : 'direto';
+  const i = ehCasal(p) ? null : idadeEm(p.meta!.niver!, t);
+  return i == null || i >= 18 ? 'igreja' : i >= 13 ? 'jovens' : 'pais';
+}
+// quem vai para o mesmo grupo sai num aviso só
+function mensagensDoDia(ps: Pessoa[], t: number) {
+  const m = new Map<string, Pessoa[]>();
+  for (const p of ps) { const g = destinoDe(p, t), k = g === 'igreja' || g === 'jovens' ? `${ehCasal(p)}-${g}` : p.id; m.set(k, [...(m.get(k) ?? []), p]); }
+  return [...m.values()];
+}
+function avisoNiver(l: Pessoa[], t: number) {
+  const p = l[0], g = destinoDe(p, t), anos = l.length === 1 ? idadeEm(p.meta!.niver!, t) : null, nomes = l.map(nomeDe);
+  const quem = ehCasal(p) ? nomes.join(' · ') : nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0];
+  return { kind: 'digest', modo: 'niver', ids: [p.id], url: `./?pessoa=${p.id}&msg=1`,
+    title: `${ehCasal(p) ? '💍 Hoje: casamento de' : '🎂 Hoje: aniversário de'} ${quem}${anos ? ` (${anos}${ehCasal(p) ? ' anos' : ''})` : ''}`,
+    body: g === 'pais' ? `Falar com ${p.meta?.resp || 'os pais'}. Toque para revisar a mensagem`
+      : g === 'direto' ? 'Toque para revisar a mensagem e mandar no WhatsApp' : `Uma mensagem no grupo ${g === 'jovens' ? 'de jovens' : 'da igreja'}. Toque para revisar` };
+}
+const listaNomes = (ps: Pessoa[]) => ps.slice(0, 4).map((p) => nomeDe(p) + (ehCasal(p) ? ' (casamento)' : '')).join(', ') + (ps.length > 4 ? ` +${ps.length - 4}` : '');
 
 /* ---------- lembretes vencidos (a cada minuto) ---------- */
 async function dueReminders() {
