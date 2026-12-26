@@ -136,6 +136,17 @@ function mensagensDe(ps) {
   for (const p of ps) { if (vistos.has(p.id)) continue; const l = mesmaMensagem(p).filter((x) => ids.has(x.id) && !vistos.has(x.id)); l.forEach((x) => vistos.add(x.id)); out.push(l); }
   return out;
 }
+/* evento de aniversário da agenda que já está em Pessoas: some da agenda do app (no Google nada muda).
+   Só esconde evento de dia inteiro, na mesma data e quando todos os nomes do título são conhecidos; na dúvida, mostra. */
+const NIVER_RE = /\b(aniversarios?|aniversariantes?|niver|bodas|birthday|casamento)\b/;
+const NIVER_SOLTAS = new Set('aniversario aniversarios aniversariante aniversariantes niver bodas birthday happy casamento casal feliz parabens dia de da do das dos e a o pr pra pastor irmao irma dona seu anos'.split(' '));
+function niverRepetido(e, t0) {
+  const t = norm(e.titulo || ''); if (!e.diaTodo || !NIVER_RE.test(t)) return false;
+  const doDia = pessoasTodas().map(metaP).filter((m) => m.niver && nextNiver(m.niver, t0) === t0 && isCasal(m) === /\bcasamento\b|\bbodas\b/.test(t));
+  const nomes = doDia.flatMap((m) => norm(`${m.nome} ${m.chamar || ''}`).split(/[^a-z]+/)).filter(Boolean);
+  const alvo = t.split(/[^a-z]+/).filter((w) => w && !NIVER_SOLTAS.has(w));
+  return alvo.length > 0 && alvo.every((w) => nomes.some((n) => n === w || (w.length > 3 && n.endsWith(w))));
+}
 // tela Hoje: aniversários de hoje (destaque) e dos próximos 7 dias
 const proximosNivers = () => pessoas().filter((p) => metaP(p).niver).map((p) => ({ p, n: diasAte(metaP(p).niver) })).filter((x) => x.n <= 7).sort((a, b) => a.n - b.n);
 function niverSection() {
@@ -473,7 +484,7 @@ function openVcfImport(raw) {
   const rows = lista.map((c, k) => ({ ...c, k, ja: existentes.get(chave(c)) }));
   const comNiver = rows.filter((r) => r.niver).length;
   const ruins = rows.filter((r) => r.ruim), daLista = rows.find((r) => r.area);
-  let area = daLista ? daLista.area : defaultArea();
+  let area = daLista ? daLista.area : defaultArea(), mudouArea = false; // sem mexer nos botões, vale a área de cada linha da lista
   openSheet(`
     <h3><i class="ic i-contact"></i> Importar ${vcf ? 'contatos' : 'lista'}</h3>
     <p class="hint">${lista.length} no arquivo · ${comNiver} com data. Marquei os que têm data; quem já existe só ganha os dados que faltam.${ruins.length ? ` <b>Data que não entendi:</b> ${ruins.map((r) => esc(r.nome)).join(', ')}.` : ''}</p>
@@ -487,7 +498,7 @@ function openVcfImport(raw) {
     $('#vTodos', s).onclick = () => { cbs.forEach((c) => (c.checked = true)); cont(); };
     $('#vNada', s).onclick = () => { cbs.forEach((c) => (c.checked = false)); cont(); };
     $('#vNiver', s).onclick = () => { cbs.forEach((c) => (c.checked = !!rows[+c.dataset.k].niver)); cont(); };
-    $('#vArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; s.querySelectorAll('#vArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
+    $('#vArea', s).onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; area = b.dataset.k; mudouArea = true; s.querySelectorAll('#vArea .chip').forEach((c) => c.classList.toggle('on', c === b)); };
     $('#vGo', s).onclick = async () => {
       const sel = cbs.filter((c) => c.checked).map((c) => rows[+c.dataset.k]);
       if (!sel.length) { toast('Nenhum selecionado'); return; }
@@ -505,7 +516,7 @@ function openVcfImport(raw) {
           if (r.semIA && !m.semIA) add.semIA = true;
           if (Object.keys(add).length) { await salvarPessoa(r.ja, add); atual++; }
         } else { const extra = vcf ? {} : { tipo: r.tipo, chamar: r.chamar, grupo: r.grupo, resp: r.resp, semIA: r.semIA };
-          criados.push((await salvarPessoa(null, { nome: r.nome, niver: r.niver, tel: r.tel, rel: r.rel, notas: r.notas, area, avisar: true, ...extra })).id); }
+          criados.push((await salvarPessoa(null, { nome: r.nome, niver: r.niver, tel: r.tel, rel: r.rel, notas: r.notas, area: (!mudouArea && r.area) || area, avisar: true, ...extra })).id); }
       }
       closeSheet(); tudoFilter = 'pessoa'; tab = 'tudo'; await refresh();
       const novos = criados.length, txt = `${novos} cadastro${novos === 1 ? '' : 's'} novo${novos === 1 ? '' : 's'}${atual ? ` · ${atual} atualizado${atual === 1 ? '' : 's'}` : ''}`;

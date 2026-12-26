@@ -1083,7 +1083,7 @@ let agendaShown = [];
 const locOf = (it) => ((bodyOf(it).match(/📍\s*(.+)/) || [])[1] || '').trim();
 function agendaDia(t0) {
   const t1 = t0 + DAY;
-  const ext = (agenda.events || []).filter((e) => e.inicio < t1 && e.fim > t0 && (areaFilter === 'todas' || e.area === areaFilter));
+  const ext = (agenda.events || []).filter((e) => e.inicio < t1 && e.fim > t0 && (areaFilter === 'todas' || e.area === areaFilter) && !niverRepetido(e, t0));
   const own = vis().filter((i) => i.type === 'compromisso' && i.due && i.due < t1 && (i.fim || i.due + 3600e3) > t0)
     .map((i) => ({ own: i.id, titulo: titleOf(i), inicio: i.due, fim: i.fim || i.due + 3600e3, local: locOf(i), cor: TYPES.compromisso.color, area: areaOf(i), calNome: 'Segundo Cérebro' }));
   return [...ext, ...own].sort((a, b) => (b.diaTodo ? 1 : 0) - (a.diaTodo ? 1 : 0) || a.inicio - b.inicio);
